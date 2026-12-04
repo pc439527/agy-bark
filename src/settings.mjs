@@ -15,6 +15,7 @@ export const DEFAULT_EVENTS = {
   maxLimits: true,
   question: true,
   planReview: true,
+  stepCompleted: true,
 }
 
 export const DEFAULT_QUIET_HOURS = {
@@ -88,6 +89,12 @@ export const EVENT_META = {
     label: '计划待确认',
     description: 'Agent 提交了需要你确认的方案文档',
   },
+  stepCompleted: {
+    headline: '📌 步骤完成',
+    level: 'active',
+    label: '步骤进度',
+    description: '多步骤任务每完成一个中间阶段时推送进度',
+  },
 }
 
 export const EVENT_META_EN = {
@@ -132,6 +139,12 @@ export const EVENT_META_EN = {
     level: 'timeSensitive',
     label: 'Plan Review',
     description: 'Agent submitted an artifact requesting your feedback',
+  },
+  stepCompleted: {
+    headline: '📌 Step Completed',
+    level: 'active',
+    label: 'Step Progress',
+    description: 'Notify when an intermediate checklist milestone finishes',
   },
 }
 

@@ -257,6 +257,7 @@ server.registerTool(
           maxLimits: z.boolean().optional(),
           question: z.boolean().optional(),
           planReview: z.boolean().optional(),
+          stepCompleted: z.boolean().optional(),
         })
         .optional(),
       includeAssistantText: z.boolean().optional(),

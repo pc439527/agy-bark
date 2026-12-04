@@ -104,6 +104,29 @@ export function intentOfHookPayload(payload, lang = 'zh') {
         }
       }
     }
+    if (toolName === 'update_steps' && !payload.error) {
+      const steps = payload.toolCall?.args?.steps
+      if (!Array.isArray(steps) || steps.length === 0) return null
+      const doneSteps = steps.filter((s) => s && s.status === 'done' && typeof s.title === 'string')
+      // Skip initial start (0 done) and final all-done (Stop hook fires immediately after)
+      if (doneSteps.length === 0 || doneSteps.length >= steps.length) return null
+
+      const latestDone = doneSteps[doneSteps.length - 1].title.trim()
+      const nextStep = steps.find((s) => s && s.status === 'in_progress' && typeof s.title === 'string')
+      const progress = `${doneSteps.length}/${steps.length}`
+      const headline = isEn ? `📌 Step Progress (${progress})` : `📌 步骤进度 (${progress})`
+      const lines = [isEn ? `Completed: ${latestDone}` : `已完成：${latestDone}`]
+      if (nextStep) {
+        lines.push(isEn ? `Next: ${nextStep.title.trim()}` : `下一步：${nextStep.title.trim()}`)
+      }
+      return {
+        flag: 'stepCompleted',
+        headline,
+        detail: lines.join('\n'),
+        includeTranscript: false,
+        stepSignature: `${doneSteps.length}/${steps.length}:${latestDone.slice(0, 40)}`,
+      }
+    }
     return null
   }
 
@@ -125,6 +148,9 @@ export function dedupKeyOfHookPayload(payload, intent) {
       ? payload.lastUserInput.slice(0, 40)
       : ''
     return `${convId}:Stop:${execNum}:${reason}:${inputHash}`
+  }
+  if (intent.flag === 'stepCompleted' && intent.stepSignature) {
+    return `${convId}:stepCompleted:${intent.stepSignature}`
   }
   const toolId = payload?.toolCall?.id || payload?.stepIdx || ''
   return `${convId}:${eventName}:${intent.flag}:${toolId}`

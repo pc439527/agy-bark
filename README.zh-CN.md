@@ -55,7 +55,7 @@
 
 ---
 
-## 支持的通知事件（7 项）
+## 支持的通知事件（8 项）
 
 | 事件 | Antigravity 原生来源 | 默认 | Bark `level` |
 | --- | --- | :-: | --- |
@@ -66,6 +66,7 @@
 | ⚠️ 达到上限 | `Stop` (`MAX_TOKEN_BUDGET_EXCEEDED` / `MAX_INVOCATIONS` / `MAX_FORCED_INVOCATIONS`) | 开 | `timeSensitive` |
 | ❓ 等待你的回答 | `PreToolUse` (`ask_question`) | 开 | `timeSensitive` |
 | 📋 计划待确认 | `PostToolUse` (`write_file` / `edit_file` 且 `ArtifactMetadata.RequestFeedback === true`) | 开 | `timeSensitive` |
+| 📌 步骤进度 | `PostToolUse` (`update_steps` 中间阶段完成，最后一步自动交由任务完成汇总) | 开 | `active` |
 
 > 注：Antigravity 当前 `hooks.json` 暂未暴露独立的权限授权弹窗事件，其余回合结束、报错、提问及计划待确认均可原生自动触发。
 

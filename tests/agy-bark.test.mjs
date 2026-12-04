@@ -227,6 +227,41 @@ test('intentOfHookPayload maps all 7 supported Antigravity events', () => {
     }),
     null,
   )
+
+  // update_steps intermediate milestone notifies, while 0-done and all-done skip
+  const stepMid = intentOfHookPayload({
+    hookEventName: 'PostToolUse',
+    toolCall: {
+      name: 'update_steps',
+      args: {
+        steps: [
+          { title: 'Add GitHub topic', status: 'done' },
+          { title: 'Implement i18n', status: 'in_progress' },
+          { title: 'Push to GitHub', status: 'pending' },
+        ],
+      },
+    },
+  })
+  assert.equal(stepMid?.flag, 'stepCompleted')
+  assert.equal(stepMid?.headline, '📌 步骤进度 (1/3)')
+  assert.equal(stepMid?.detail.includes('Add GitHub topic'), true)
+  assert.equal(stepMid?.detail.includes('Implement i18n'), true)
+
+  assert.equal(
+    intentOfHookPayload({
+      hookEventName: 'PostToolUse',
+      toolCall: {
+        name: 'update_steps',
+        args: {
+          steps: [
+            { title: 'Step 1', status: 'done' },
+            { title: 'Step 2', status: 'done' },
+          ],
+        },
+      },
+    }),
+    null,
+  )
 })
 
 test('composeBody truncates long bodies and workspaceTitleOf extracts directory basename', () => {

@@ -55,7 +55,7 @@ Isolated Bark URL configuration (supports pasting `curl` snippets), content/soun
 
 ---
 
-## Supported Events (7)
+## Supported Events (8)
 
 | Event | Antigravity Hook Source | Default | Bark `level` |
 | --- | --- | :-: | --- |
@@ -66,6 +66,7 @@ Isolated Bark URL configuration (supports pasting `curl` snippets), content/soun
 | ⚠️ Limit Reached | `Stop` (`MAX_TOKEN_BUDGET_EXCEEDED` / `MAX_INVOCATIONS` / `MAX_FORCED_INVOCATIONS`) | On | `timeSensitive` |
 | ❓ Waiting for Reply | `PreToolUse` (`ask_question`) | On | `timeSensitive` |
 | 📋 Plan Review | `PostToolUse` (`write_file` / `edit_file` with `ArtifactMetadata.RequestFeedback === true`) | On | `timeSensitive` |
+| 📌 Step Progress | `PostToolUse` (`update_steps` intermediate milestones, auto-skips final all-done) | On | `active` |
 
 > Note: Antigravity's `hooks.json` does not currently expose a dedicated permission-approval dialog event. All other turn endings, questions, and plan reviews are natively supported.
 

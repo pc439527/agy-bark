@@ -63,7 +63,7 @@ export const MESSAGES = {
     historyResend: '重发',
     historyCleared: '已清空推送历史',
 
-    rulesTitle: '自动触发事件（7 项）',
+    rulesTitle: '自动触发事件（8 项）',
     rulesSub: '按事件自动匹配 Bark 优先级',
     rulesNote: '注：Antigravity 当前 Hooks 机制暂未暴露独立的权限授权弹窗事件，其余回合结束、报错、提问及计划待确认均可原生自动触发。',
     quietTitle: '勿扰时段',
@@ -139,6 +139,7 @@ export const MESSAGES = {
       maxLimits: '达到上限',
       question: '等待回答',
       planReview: '计划待确认',
+      stepCompleted: '步骤进度',
       test: '测试推送',
       manual: '手动推送',
     },
@@ -207,7 +208,7 @@ export const MESSAGES = {
     historyResend: 'Resend',
     historyCleared: 'Delivery history cleared',
 
-    rulesTitle: 'Lifecycle Events (7)',
+    rulesTitle: 'Lifecycle Events (8)',
     rulesSub: 'Auto-mapped Bark priority levels',
     rulesNote: 'Note: Antigravity hooks do not yet expose permission-approval dialogs; turn endings, errors, questions, and plan reviews are all natively supported.',
     quietTitle: 'Quiet Hours',
@@ -283,6 +284,7 @@ export const MESSAGES = {
       maxLimits: 'Limit Reached',
       question: 'Waiting for Reply',
       planReview: 'Plan Review',
+      stepCompleted: 'Step Progress',
       test: 'Test Push',
       manual: 'Manual Push',
     },

@@ -21,7 +21,7 @@
     ],
     "PostToolUse": [
       {
-        "matcher": "write_file|edit_file",
+        "matcher": "write_file|edit_file|update_steps",
         "hooks": [
           {
             "type": "command",
