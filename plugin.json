@@ -1,7 +1,7 @@
 {
   "name": "agy-bark",
   "displayName": "通知中心",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Antigravity 原生通知中心：通过 Bark 将任务完成、执行失败、提问、计划待确认等状态实时推送到 iPhone，内置推送热力图、健康时间线、历史记录与凭据隔离设置面板。",
   "logo": "assets/logo.svg",
   "homepage": "https://github.com/pc439527/agy-bark",

@@ -63,11 +63,14 @@ export async function sendBark(endpoint, payload, { timeoutMs = 5000, fetchImpl 
   }
 }
 
-export function buildTestPayload(settings) {
+export function buildTestPayload(settings, lang = 'zh') {
+  const isEn = lang === 'en'
   const payload = {
     title: 'Antigravity',
-    subtitle: '🔔 通知中心已连通',
-    body: '推送渠道正常，后续任务完成、提问或异常都会以精炼摘要推送到你的手机。',
+    subtitle: isEn ? '🔔 Notification Center Connected' : '🔔 通知中心已连通',
+    body: isEn
+      ? 'Bark delivery is working. Task completions, questions, and errors will arrive as concise summaries.'
+      : '推送渠道正常，后续任务完成、提问或异常都会以精炼摘要推送到你的手机。',
     group: settings.group || 'Antigravity',
     level: 'active',
   }

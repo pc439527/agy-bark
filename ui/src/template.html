@@ -716,16 +716,17 @@
               <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>
             </svg>
           </span>
-          <h1 class="brand-title">通知中心</h1>
+          <h1 id="brand-title" class="brand-title">通知中心</h1>
         </div>
 
         <div class="nav-right">
           <div class="tab-bar" role="tablist">
-            <button class="tab-btn active" data-tab="overview" type="button">概览</button>
-            <button class="tab-btn" data-tab="history" type="button">推送历史</button>
-            <button class="tab-btn" data-tab="rules" type="button">事件规则</button>
-            <button class="tab-btn" data-tab="settings" type="button">设置</button>
+            <button class="tab-btn active" data-tab="overview" data-i18n="tabOverview" type="button">概览</button>
+            <button class="tab-btn" data-tab="history" data-i18n="tabHistory" type="button">推送历史</button>
+            <button class="tab-btn" data-tab="rules" data-i18n="tabRules" type="button">事件规则</button>
+            <button class="tab-btn" data-tab="settings" data-i18n="tabSettings" type="button">设置</button>
           </div>
+          <button id="btn-lang" class="btn btn-sm" style="height:30px;padding:0 10px;" type="button">EN</button>
           <button id="btn-refresh" class="icon-btn" title="刷新数据" type="button">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
@@ -740,19 +741,19 @@
         <div class="filter-bar">
           <div class="filter-left">
             <select id="filter-range" class="select-pill">
-              <option value="today">今天</option>
-              <option value="7d">近 7 天</option>
-              <option value="all">全部时间</option>
+              <option value="today" data-i18n="rangeToday">今天</option>
+              <option value="7d" data-i18n="range7d">近 7 天</option>
+              <option value="all" data-i18n="rangeAll">全部时间</option>
             </select>
             <select id="filter-status" class="select-pill">
-              <option value="all">全部状态</option>
-              <option value="ok">仅成功</option>
-              <option value="fail">仅失败</option>
+              <option value="all" data-i18n="statusAll">全部状态</option>
+              <option value="ok" data-i18n="statusOk">仅成功</option>
+              <option value="fail" data-i18n="statusFail">仅失败</option>
             </select>
             <span id="time-range-label" class="time-range-label"></span>
           </div>
           <div class="input-row">
-            <button id="btn-quick-test" class="btn btn-sm" type="button">发送测试推送</button>
+            <button id="btn-quick-test" class="btn btn-sm" data-i18n="sendTestBtn" type="button">发送测试推送</button>
           </div>
         </div>
 
@@ -762,7 +763,7 @@
         <div class="kpi-grid">
           <div class="kpi-card">
             <div class="kpi-top">
-              <span class="kpi-label">推送次数</span>
+              <span class="kpi-label" data-i18n="kpiTotal">推送次数</span>
               <span class="kpi-badge-icon">↗</span>
             </div>
             <div id="kpi-total" class="kpi-value">0</div>
@@ -772,7 +773,7 @@
 
           <div class="kpi-card">
             <div class="kpi-top">
-              <span class="kpi-label">送达成功率</span>
+              <span class="kpi-label" data-i18n="kpiRate">送达成功率</span>
               <span class="kpi-badge-icon">◎</span>
             </div>
             <div id="kpi-rate" class="kpi-value">100%</div>
@@ -782,7 +783,7 @@
 
           <div class="kpi-card">
             <div class="kpi-top">
-              <span class="kpi-label">渠道状态</span>
+              <span class="kpi-label" data-i18n="kpiChannel">渠道状态</span>
               <span class="kpi-badge-icon">⊞</span>
             </div>
             <div id="kpi-channel" class="kpi-value" style="font-size:22px;">未配置</div>
@@ -794,11 +795,11 @@
         <!-- Heatmap -->
         <div class="card">
           <div class="card-head">
-            <h2 class="card-title-strong">推送热力图</h2>
+            <h2 class="card-title-strong" data-i18n="heatmapTitle">推送热力图</h2>
             <div class="seg" id="heat-mode-seg">
-              <button data-mode="all" class="active" type="button">全部</button>
-              <button data-mode="ok" type="button">成功</button>
-              <button data-mode="fail" type="button">失败</button>
+              <button data-mode="all" data-i18n="heatAll" class="active" type="button">全部</button>
+              <button data-mode="ok" data-i18n="heatOk" type="button">成功</button>
+              <button data-mode="fail" data-i18n="heatFail" type="button">失败</button>
             </div>
           </div>
           <div id="heatmap-grid" class="heatmap-grid"></div>
@@ -808,7 +809,7 @@
         <!-- Event Health Timeline -->
         <div class="card">
           <div class="card-head">
-            <h2 class="card-title-strong">事件健康时间线</h2>
+            <h2 class="card-title-strong" data-i18n="timelineTitle">事件健康时间线</h2>
             <span id="timeline-summary" class="hint"></span>
           </div>
           <div id="timeline-rows" class="timeline-rows"></div>
@@ -817,11 +818,11 @@
         <!-- Bottom Donuts -->
         <div class="donut-grid">
           <div class="card">
-            <h2 class="card-title-strong">事件分布</h2>
+            <h2 class="card-title-strong" data-i18n="donutEventsTitle">事件分布</h2>
             <div id="donut-events" class="donut-body"></div>
           </div>
           <div class="card">
-            <h2 class="card-title-strong">项目分布</h2>
+            <h2 class="card-title-strong" data-i18n="donutWorkspacesTitle">项目分布</h2>
             <div id="donut-workspaces" class="donut-body"></div>
           </div>
         </div>
@@ -831,10 +832,10 @@
       <div id="tab-history" class="hidden" style="display:flex;flex-direction:column;gap:12px;">
         <div class="card">
           <div class="card-head">
-            <h2 class="card-title-strong">推送历史记录</h2>
+            <h2 class="card-title-strong" data-i18n="historyTitle">推送历史记录</h2>
             <div class="input-row">
               <input id="history-search" type="text" placeholder="搜索项目、标题或正文…" style="min-width:180px;padding:5px 9px;" />
-              <button id="btn-clear-history" class="btn btn-sm" type="button">清空历史</button>
+              <button id="btn-clear-history" class="btn btn-sm" data-i18n="historyClearBtn" type="button">清空历史</button>
             </div>
           </div>
           <div id="history-feedback" class="feedback hidden" role="status"></div>
@@ -846,41 +847,41 @@
       <div id="tab-rules" class="hidden" style="display:flex;flex-direction:column;gap:14px;">
         <div class="card">
           <div class="card-head">
-            <h2 class="card-title-strong">自动触发事件（7 项）</h2>
-            <span class="hint">按事件自动匹配 Bark 优先级</span>
+            <h2 class="card-title-strong" data-i18n="rulesTitle">自动触发事件（7 项）</h2>
+            <span class="hint" data-i18n="rulesSub">按事件自动匹配 Bark 优先级</span>
           </div>
           <div id="events-list" class="events-grid"></div>
-          <p class="hint">
+          <p class="hint" data-i18n="rulesNote">
             注：Antigravity 当前 Hooks 机制暂未暴露独立的权限授权弹窗事件，其余回合结束、报错、提问及计划待确认均可原生自动触发。
           </p>
         </div>
 
         <div class="card">
           <div class="card-head">
-            <h2 class="card-title-strong">勿扰时段</h2>
+            <h2 class="card-title-strong" data-i18n="quietTitle">勿扰时段</h2>
             <label class="switch-row" style="gap:8px;">
-              <span class="hint">启用勿扰</span>
+              <span class="hint" data-i18n="quietEnable">启用勿扰</span>
               <input id="quiet-enabled" type="checkbox" />
             </label>
           </div>
           <div class="grid-3">
             <div class="field">
-              <label for="quiet-start">开始时间</label>
+              <label for="quiet-start" data-i18n="quietStart">开始时间</label>
               <input id="quiet-start" type="time" value="23:00" />
             </div>
             <div class="field">
-              <label for="quiet-end">结束时间</label>
+              <label for="quiet-end" data-i18n="quietEnd">结束时间</label>
               <input id="quiet-end" type="time" value="08:00" />
             </div>
             <div class="field" style="justify-content:flex-end;">
               <label class="switch-row" style="padding:7px 0;">
-                <span>紧急事件穿透勿扰</span>
+                <span data-i18n="quietUrgent">紧急事件穿透勿扰</span>
                 <input id="quiet-urgent" type="checkbox" />
               </label>
             </div>
           </div>
           <div class="input-row">
-            <button id="btn-save-quiet" class="btn btn-primary btn-sm" type="button">保存勿扰设置</button>
+            <button id="btn-save-quiet" class="btn btn-primary btn-sm" data-i18n="quietSaveBtn" type="button">保存勿扰设置</button>
           </div>
           <div id="rules-feedback" class="feedback hidden" role="status"></div>
         </div>
@@ -891,8 +892,8 @@
         <div class="card">
           <label class="switch-row">
             <div>
-              <div class="card-title-strong">启用通知中心自动推送</div>
-              <div class="hint">关闭后将暂停所有自动生命周期推送（仍可手动发送或测试）</div>
+              <div class="card-title-strong" data-i18n="masterTitle">启用通知中心自动推送</div>
+              <div class="hint" data-i18n="masterDesc">关闭后将暂停所有自动生命周期推送（仍可手动发送或测试）</div>
             </div>
             <input id="master-enabled" type="checkbox" />
           </label>
@@ -900,106 +901,106 @@
 
         <div class="card">
           <div class="card-head">
-            <h2 class="card-title-strong">Bark 推送渠道</h2>
+            <h2 class="card-title-strong" data-i18n="barkChannelTitle">Bark 推送渠道</h2>
             <span id="url-config-badge" class="pill pill-warn">未配置</span>
           </div>
           <div class="input-row">
             <input id="bark-url-input" type="password" autocomplete="off" spellcheck="false" />
-            <button id="btn-save-url" class="btn btn-primary" type="button">保存地址</button>
-            <button id="btn-test-push" class="btn" type="button">测试推送</button>
-            <button id="btn-clear-url" class="btn" type="button">清除</button>
+            <button id="btn-save-url" class="btn btn-primary" data-i18n="saveUrlBtn" type="button">保存地址</button>
+            <button id="btn-test-push" class="btn" data-i18n="testPushBtn" type="button">测试推送</button>
+            <button id="btn-clear-url" class="btn" data-i18n="clearBtn" type="button">清除</button>
           </div>
-          <p class="hint">
-            复制 iPhone Bark 基础地址（如 <code>https://api.day.app/你的key</code>），也支持直接粘贴 <code>curl</code> 示例。地址仅保存在本机 <code>0600</code> 配置文件中，永不回传前端或暴露给模型。
+          <p class="hint" data-i18n="barkUrlHint">
+            复制 iPhone Bark 基础地址（如 https://api.day.app/你的key），也支持直接粘贴 curl 示例。地址仅保存在本机 0600 配置文件中，永不回传前端或暴露给模型。
           </p>
           <div id="url-feedback" class="feedback hidden" role="status"></div>
         </div>
 
         <div class="card">
           <div class="card-head">
-            <h2 class="card-title-strong">通知内容与样式</h2>
+            <h2 class="card-title-strong" data-i18n="contentTitle">通知内容与样式</h2>
           </div>
           <label class="switch-row">
-            <span>回合结束时附带 AI 最后一段回复</span>
+            <span data-i18n="includeReply">回合结束时附带 AI 最后一段回复</span>
             <input id="include-assistant-text" type="checkbox" />
           </label>
           <div class="grid-3">
             <div class="field">
-              <label for="max-body-chars">正文最大字数（1–4000）</label>
+              <label for="max-body-chars" data-i18n="maxCharsLabel">正文最大字数（1–4000）</label>
               <input id="max-body-chars" type="number" min="1" max="4000" />
             </div>
             <div class="field">
-              <label for="bark-group">Bark 分组（Group）</label>
+              <label for="bark-group" data-i18n="groupLabel">Bark 分组（Group）</label>
               <input id="bark-group" type="text" maxlength="64" />
             </div>
             <div class="field">
-              <label for="bark-sound">提示音（Sound）</label>
+              <label for="bark-sound" data-i18n="soundLabel">提示音（Sound）</label>
               <select id="bark-sound" class="field-input"></select>
             </div>
           </div>
           <div class="input-row">
-            <button id="btn-save-content" class="btn btn-primary btn-sm" type="button">保存内容设置</button>
+            <button id="btn-save-content" class="btn btn-primary btn-sm" data-i18n="saveContentBtn" type="button">保存内容设置</button>
           </div>
           <div id="content-feedback" class="feedback hidden" role="status"></div>
         </div>
 
         <div class="card">
           <div class="card-head">
-            <h2 class="card-title-strong">AI 摘要优化（可选）</h2>
+            <h2 class="card-title-strong" data-i18n="aiTitle">AI 摘要优化（可选）</h2>
             <span id="ai-key-badge" class="pill pill-muted">本地净化</span>
           </div>
           <label class="switch-row">
             <div>
-              <div>启用后台 AI 精炼通知正文</div>
-              <div class="hint">默认已自动清洗 Markdown 与文件路径；开启后会在后台调用轻量模型把回复压缩为 1~2 句锁屏友好结论，超时自动降级，绝不阻塞主循环。</div>
+              <div data-i18n="aiEnableTitle">启用后台 AI 精炼通知正文</div>
+              <div class="hint" data-i18n="aiEnableDesc">默认已自动清洗 Markdown 与文件路径；开启后会在后台调用轻量模型把回复压缩为 1~2 句锁屏友好结论，超时自动降级，绝不阻塞主循环。</div>
             </div>
             <input id="ai-enabled" type="checkbox" />
           </label>
           <div class="grid-3">
             <div class="field">
-              <label for="ai-base-url">OpenAI 兼容 Base URL</label>
+              <label for="ai-base-url" data-i18n="aiBaseUrlLabel">OpenAI 兼容 Base URL</label>
               <input id="ai-base-url" type="text" placeholder="https://api.deepseek.com/v1" />
             </div>
             <div class="field">
-              <label for="ai-model">模型名称（Model）</label>
+              <label for="ai-model" data-i18n="aiModelLabel">模型名称（Model）</label>
               <input id="ai-model" type="text" placeholder="deepseek-chat / gpt-4o-mini" />
             </div>
             <div class="field">
-              <label for="ai-api-key">API Key（本地 Ollama 可留空）</label>
+              <label for="ai-api-key" data-i18n="aiKeyLabel">API Key（本地 Ollama 可留空）</label>
               <input id="ai-api-key" type="password" autocomplete="off" spellcheck="false" />
             </div>
           </div>
           <div class="input-row">
-            <button id="btn-save-ai" class="btn btn-primary btn-sm" type="button">保存 AI 配置</button>
-            <button id="btn-test-ai" class="btn btn-sm" type="button">测试摘要效果</button>
-            <button id="btn-clear-ai-key" class="btn btn-sm" type="button">清除 Key</button>
+            <button id="btn-save-ai" class="btn btn-primary btn-sm" data-i18n="aiSaveBtn" type="button">保存 AI 配置</button>
+            <button id="btn-test-ai" class="btn btn-sm" data-i18n="aiTestBtn" type="button">测试摘要效果</button>
+            <button id="btn-clear-ai-key" class="btn btn-sm" data-i18n="aiClearKeyBtn" type="button">清除 Key</button>
           </div>
           <div id="ai-feedback" class="feedback hidden" role="status"></div>
         </div>
 
         <div class="card">
           <div class="card-head">
-            <h2 class="card-title-strong">快速发送自定义通知</h2>
+            <h2 class="card-title-strong" data-i18n="customTitle">快速发送自定义通知</h2>
           </div>
           <div class="input-row">
             <input id="custom-title" type="text" placeholder="标题（默认 Antigravity）" />
-            <select id="custom-level" class="field-input" style="max-width:160px;">
-              <option value="active">active（常规）</option>
-              <option value="timeSensitive">timeSensitive（时效）</option>
-              <option value="passive">passive（静默）</option>
+            <select id="custom-level" class="field-input" style="max-width:170px;">
+              <option value="active" data-i18n="levelActive">active（常规）</option>
+              <option value="timeSensitive" data-i18n="levelUrgent">timeSensitive（时效）</option>
+              <option value="passive" data-i18n="levelPassive">passive（静默）</option>
             </select>
           </div>
           <textarea id="custom-body" rows="2" placeholder="输入你想发送到手机的通知内容…"></textarea>
           <div class="input-row">
-            <button id="btn-send-custom" class="btn btn-primary btn-sm" type="button">立即发送</button>
+            <button id="btn-send-custom" class="btn btn-primary btn-sm" data-i18n="sendNowBtn" type="button">立即发送</button>
           </div>
           <div id="custom-feedback" class="feedback hidden" role="status"></div>
         </div>
       </div>
 
       <div class="footer">
-        <span>agy-bark · Antigravity 原生通知中心</span>
-        <a id="bark-repo-link" href="https://github.com/Finb/Bark">Bark 开源仓库 ↗</a>
+        <span data-i18n="footerBrand">agy-bark · Antigravity 原生通知中心</span>
+        <a id="bark-repo-link" data-i18n="footerRepo" href="https://github.com/Finb/Bark">Bark 开源仓库 ↗</a>
       </div>
     </div>
   </div>

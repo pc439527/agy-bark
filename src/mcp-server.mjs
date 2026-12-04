@@ -16,6 +16,7 @@ import {
   loadSettings,
   recordPushStatus,
   resolveDataDir,
+  resolveLanguage,
   saveSettingsPatch,
   toPublicSnapshot,
 } from './settings.mjs'
@@ -245,6 +246,7 @@ server.registerTool(
     description: 'Update Bark notification settings from the UI.',
     inputSchema: {
       enabled: z.boolean().optional(),
+      language: z.enum(['auto', 'zh', 'en']).optional(),
       barkUrl: z.string().optional(),
       events: z
         .object({
@@ -339,7 +341,8 @@ server.registerTool(
   },
   async ({ title, body, level, range, status } = {}) => {
     const settings = loadSettings(DATA_DIR)
-    const basePayload = buildTestPayload(settings)
+    const lang = resolveLanguage(settings.language)
+    const basePayload = buildTestPayload(settings, lang)
     const isCustom = Boolean((title && title.trim()) || (body && body.trim()))
     const payload = {
       ...basePayload,
@@ -441,18 +444,29 @@ server.registerTool(
   },
   async () => {
     const settings = loadSettings(DATA_DIR)
-    const sample = {
-      eventLabel: '任务完成',
-      workspace: 'agy-bark',
-      userInput: '优化手机端通知排版，并用 AI 总结通知正文',
-      detail: '',
-      assistantText:
-        '已完成 `v0.3.0` 升级：\n### 主要变更\n1. **原生三段式排版**：[bark-client.mjs](file:///Users/demo/agy-bark/src/bark-client.mjs) 新增 `subtitle` 字段。\n2. **后台 AI 摘要**：支持任意 OpenAI 兼容接口并自动降级。',
-    }
+    const lang = resolveLanguage(settings.language)
+    const sample =
+      lang === 'en'
+        ? {
+            eventLabel: 'Task Completed',
+            workspace: 'agy-bark',
+            userInput: 'Polish mobile push formatting and add AI summary',
+            detail: '',
+            assistantText:
+              'Completed `v0.4.0` upgrade:\n### Changes\n1. **Native 3-line layout**: [bark-client.mjs](file:///Users/demo/agy-bark/src/bark-client.mjs) added `subtitle`.\n2. **Background AI Summary**: OpenAI-compatible with automatic fallback.',
+          }
+        : {
+            eventLabel: '任务完成',
+            workspace: 'agy-bark',
+            userInput: '优化手机端通知排版，并用 AI 总结通知正文',
+            detail: '',
+            assistantText:
+              '已完成 `v0.4.0` 升级：\n### 主要变更\n1. **原生三段式排版**：[bark-client.mjs](file:///Users/demo/agy-bark/src/bark-client.mjs) 新增 `subtitle` 字段。\n2. **后台 AI 摘要**：支持任意 OpenAI 兼容接口并自动降级。',
+          }
     const result = await summarizeForNotification(
       sample,
       { ...settings.aiSummary, enabled: true },
-      { maxBodyChars: settings.maxBodyChars || 160 },
+      { maxBodyChars: settings.maxBodyChars || 160, lang },
     )
     return {
       content: [{ type: 'text', text: result.text }],

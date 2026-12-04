@@ -1,50 +1,106 @@
-# agy-bark
+# agy-bark — Notification Center for Antigravity
 
-Antigravity 原生 [Bark](https://github.com/Finb/Bark) iOS 推送通知插件（设计参考 [pc439527/dsh-notify-bark](https://github.com/pc439527/dsh-notify-bark)）。
+[![Antigravity Plugin](https://img.shields.io/badge/Antigravity-Plugin-2563EB?style=flat-square)](https://github.com/topics/antigravity-plugin)
+[![License: MIT](https://img.shields.io/badge/License-MIT-34D399?style=flat-square)](LICENSE)
+[![Node.js](https://img.shields.io/badge/Node.js-%3E%3D20-6B7280?style=flat-square)](https://nodejs.org)
 
-通过 **Antigravity 生命周期 Hooks** 自动监听任务完成、报错、提问、计划待确认等事件并推送到 iPhone，同时提供 **原生 MCP App 设置面板**（支持左侧边栏与右侧辅助面板一键打开），实现凭据隔离、脱敏展示与一键测试推送。
+**[English](README.md) · [简体中文](README.zh-CN.md)**
 
-## 功能特性
+A native **Google Antigravity** plugin (`antigravity-plugin`) that brings a full-featured **Notification Center** and real-time [Bark](https://github.com/Finb/Bark) iOS push notifications to your desktop workflow.
 
-- **原生 Hooks 自动推送（非阻塞）**：Hook 入口仅做轻量配置读取与去重，命中后派生独立后台进程发送 Bark HTTP POST，绝不拖慢或阻塞 Agent 主循环。
-- **原生 MCP App 设置面板**：在 Antigravity 左侧边栏或右侧 `+` 面板直接打开「Bark 通知」，支持亮/暗主题自适应。
-- **安全与隐私隔离**：
-  - 推送地址保存在 `${PLUGIN_DATA}/settings.json`（`0600` 权限）。
-  - 读写配置的 MCP 工具均为 `visibility: ["app"]`，**模型完全不可见**。
-  - 前端仅接收脱敏状态（`••••••••3F82`），支持直接粘贴 Bark 文档里的 `curl` 示例自动提取基础地址。
-- **跨进程去重台账**：在 `${PLUGIN_DATA}/dedup.json` 维护有界 24h 去重台账，避免重复推送。
-- **自动附带 AI 最终回复**：`Stop` 钩子自动从 `transcript.jsonl` 尾部提取最新 `PLANNER_RESPONSE` 正文（自动排除思考过程 `thinking`），支持配置最大字数截断。
+Built with **Antigravity Lifecycle Hooks** + a native **MCP App Dashboard** (supporting both **English & 简体中文**, light & dark themes, and strict local credential isolation).
 
-## 支持的通知事件（7 项）
+---
 
-| 事件 | Antigravity 原生来源 | 默认 | Bark `level` |
+## Screenshots
+
+### Overview Dashboard
+Real-time KPI cards with sparklines, 48-slot delivery heatmap, per-event health timeline, and event/workspace distribution donuts.
+
+<p align="center">
+  <img src="docs/images/overview.jpg" alt="Notification Center Overview" width="900" />
+</p>
+
+### Delivery History
+Searchable delivery log with latency metrics, status badges, and one-click resend.
+
+<p align="center">
+  <img src="docs/images/history.png" alt="Delivery History" width="900" />
+</p>
+
+### Event Rules & Quiet Hours
+Fine-grained toggles for 7 native lifecycle events with automatic Bark priority levels, plus overnight Quiet Hours with optional urgent-alert bypass.
+
+<p align="center">
+  <img src="docs/images/rules.jpg" alt="Event Rules and Quiet Hours" width="900" />
+</p>
+
+### Channel Settings & AI Summary
+Isolated Bark URL configuration (supports pasting `curl` snippets), content/sound controls, and optional background AI summarization with automatic local fallback.
+
+<p align="center">
+  <img src="docs/images/settings.jpg" alt="Channel Settings and AI Summary" width="900" />
+</p>
+
+---
+
+## Key Features
+
+- **Non-Blocking Lifecycle Hooks**: Synchronously checks settings & deduplication (<15ms) and spawns a detached background worker for HTTP delivery — never stalls the agent loop.
+- **Native 3-Line iOS Formatting + Markdown Cleaner**: Uses Bark V2 `title` (workspace) + `subtitle` (status) + cleaned plain-text `body`, automatically stripping Markdown noise, code fences, and `file:///` paths.
+- **Optional Background AI Summary**: Works with any OpenAI-compatible endpoint (DeepSeek, OpenAI, Gemini, local Ollama) to distill long agent replies into 1–2 crisp lock-screen sentences, with seamless fallback on timeout/error.
+- **Native Bilingual UI & Notifications (`EN` / `中文`)**: Auto-follows Antigravity's host locale and includes a one-click `EN / 中文` switcher in the top bar.
+- **Strict Secret Isolation**: Bark URL and AI API Key are stored locally at `${PLUGIN_DATA}/settings.json` (`0600`). All config tools use `visibility: ["app"]` (completely invisible to the LLM), and the UI only ever receives masked suffixes (`••••••••V9tD`).
+- **Cross-Process Deduplication & Analytics**: Bounded 24-hour dedup ledger (`dedup.json`) and persistent 1,000-entry delivery history (`history.json`).
+
+---
+
+## Supported Events (7)
+
+| Event | Antigravity Hook Source | Default | Bark `level` |
 | --- | --- | :-: | --- |
-| ✅ 任务完成 | `Stop` (`NO_TOOL_CALL` / `TERMINAL_STEP_TYPE` / `INJECTED_RESPONSE`) | 开 | `active` |
-| ❌ 执行失败 | `Stop` (`ERROR`) | 开 | `timeSensitive` |
-| 🚫 执行被阻塞 | `Stop` (`TERMINAL_CUSTOM_HOOK`) | 开 | `timeSensitive` |
-| ⏹ 已中止 | `Stop` (`USER_CANCELED`) | 关 | `passive` |
-| ⚠️ 达到上限 | `Stop` (`MAX_TOKEN_BUDGET_EXCEEDED` / `MAX_INVOCATIONS` / `MAX_FORCED_INVOCATIONS`) | 开 | `timeSensitive` |
-| ❓ 等待你的回答 | `PreToolUse` (`ask_question`) | 开 | `timeSensitive` |
-| 📋 计划待确认 | `PostToolUse` (`write_file` / `edit_file` 且 `ArtifactMetadata.RequestFeedback === true`) | 开 | `timeSensitive` |
+| ✅ Task Completed | `Stop` (`NO_TOOL_CALL` / `TERMINAL_STEP_TYPE` / `INJECTED_RESPONSE`) | On | `active` |
+| ❌ Execution Failed | `Stop` (`ERROR`) | On | `timeSensitive` |
+| 🚫 Execution Blocked | `Stop` (`TERMINAL_CUSTOM_HOOK`) | On | `timeSensitive` |
+| ⏹ Aborted | `Stop` (`USER_CANCELED`) | Off | `passive` |
+| ⚠️ Limit Reached | `Stop` (`MAX_TOKEN_BUDGET_EXCEEDED` / `MAX_INVOCATIONS` / `MAX_FORCED_INVOCATIONS`) | On | `timeSensitive` |
+| ❓ Waiting for Reply | `PreToolUse` (`ask_question`) | On | `timeSensitive` |
+| 📋 Plan Review | `PostToolUse` (`write_file` / `edit_file` with `ArtifactMetadata.RequestFeedback === true`) | On | `timeSensitive` |
 
-> 注：Antigravity 当前 `hooks.json` 暂未暴露独立的权限授权弹窗事件（`approval/asked`），待官方支持后可无缝补充。
+> Note: Antigravity's `hooks.json` does not currently expose a dedicated permission-approval dialog event. All other turn endings, questions, and plan reviews are natively supported.
 
-## 安装与使用
+---
+
+## Installation
 
 ```bash
+git clone https://github.com/pc439527/agy-bark.git
+cd agy-bark
 npm install
 npm run build:ui
 npm run install:local
 ```
 
-安装后 Antigravity 会自动发现 `~/.gemini/config/plugins/agy-bark`：
-1. 从 Antigravity 左侧边栏或右侧面板 `+` 菜单打开 **Bark 通知**（或直接对 Agent 说「打开 Bark 通知设置面板」）。
-2. 在 iPhone 安装 Bark，复制基础推送地址（如 `https://api.day.app/你的key`）粘贴并保存。
-3. 点击 **测试推送** 验证手机能收到通知。
+`npm run install:local` symlinks the plugin into `~/.gemini/config/plugins/agy-bark`. Antigravity discovers it automatically:
 
-## 开发与测试
+1. Open **Notification Center (通知中心)** from the left sidebar or the right pane `+` menu.
+2. Go to **Settings**, paste your iPhone [Bark](https://github.com/Finb/Bark) base URL (e.g. `https://api.day.app/your-key` or a `curl` snippet), and click **Save URL**.
+3. Click **Test Push** to verify delivery on your iPhone.
+4. *(Optional)* Enable **AI Summary** in **Settings** with any fast OpenAI-compatible model (e.g. `deepseek-chat`, `gpt-4o-mini`, or local Ollama).
+
+---
+
+## Development
 
 ```bash
-npm run build:ui   # 使用 esbuild 将 MCP App 前端打包为单文件 ui/dist/index.html
-npm test           # 运行 node:test 单元测试
+npm run build:ui   # Bundle single-file MCP App HTML into ui/dist/index.html
+npm test           # Run node:test unit tests
 ```
+
+## Acknowledgements
+
+- Architecture & UX inspired by [pc439527/dsh-notify-bark](https://github.com/pc439527/dsh-notify-bark) and [Bark](https://github.com/Finb/Bark).
+
+## License
+
+[MIT](LICENSE)

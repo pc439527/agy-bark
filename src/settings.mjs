@@ -34,6 +34,7 @@ export const DEFAULT_AI_SUMMARY = {
 
 export const DEFAULT_SETTINGS = {
   enabled: true,
+  language: 'auto',
   barkUrl: '',
   events: { ...DEFAULT_EVENTS },
   includeAssistantText: true,
@@ -89,7 +90,62 @@ export const EVENT_META = {
   },
 }
 
+export const EVENT_META_EN = {
+  completed: {
+    headline: '✅ Task Completed',
+    level: 'active',
+    label: 'Task Completed',
+    description: 'Agent finished the current turn normally',
+  },
+  error: {
+    headline: '❌ Execution Failed',
+    level: 'timeSensitive',
+    label: 'Execution Failed',
+    description: 'Turn terminated due to an error',
+  },
+  blocked: {
+    headline: '🚫 Execution Blocked',
+    level: 'timeSensitive',
+    label: 'Execution Blocked',
+    description: 'Terminated by a custom hook or rule',
+  },
+  aborted: {
+    headline: '⏹ Aborted',
+    level: 'passive',
+    label: 'Aborted',
+    description: 'You manually canceled the current turn',
+  },
+  maxLimits: {
+    headline: '⚠️ Limit Reached',
+    level: 'timeSensitive',
+    label: 'Limit Reached',
+    description: 'Reached token budget or max invocation limit',
+  },
+  question: {
+    headline: '❓ Waiting for Your Reply',
+    level: 'timeSensitive',
+    label: 'Waiting for Reply',
+    description: 'Agent asked a question and awaits your choice',
+  },
+  planReview: {
+    headline: '📋 Plan Ready for Review',
+    level: 'timeSensitive',
+    label: 'Plan Review',
+    description: 'Agent submitted an artifact requesting your feedback',
+  },
+}
+
 export const EVENT_KEYS = Object.keys(EVENT_META)
+
+export function resolveLanguage(settingLang, fallbackLocale = '') {
+  if (settingLang === 'en' || settingLang === 'zh') return settingLang
+  const loc = String(fallbackLocale || process.env.LC_ALL || process.env.LANG || 'zh').toLowerCase()
+  return loc.startsWith('zh') ? 'zh' : 'en'
+}
+
+export function getEventMeta(lang = 'zh') {
+  return lang === 'en' ? EVENT_META_EN : EVENT_META
+}
 
 /**
  * Normalize a Bark endpoint.
@@ -230,8 +286,13 @@ export function normalizeSettings(raw) {
     ? Math.min(MAX_BODY_CHARS, Math.max(MIN_BODY_CHARS, Math.round(maxBodyRaw)))
     : DEFAULT_SETTINGS.maxBodyChars
 
+  const language = src.language === 'zh' || src.language === 'en' || src.language === 'auto'
+    ? src.language
+    : DEFAULT_SETTINGS.language
+
   return {
     enabled: typeof src.enabled === 'boolean' ? src.enabled : DEFAULT_SETTINGS.enabled,
+    language,
     barkUrl: typeof src.barkUrl === 'string' ? sanitizeBarkUrl(src.barkUrl) : '',
     events,
     includeAssistantText:
@@ -280,6 +341,9 @@ export function saveSettingsPatch(patch, dataDir) {
   }
 
   if (typeof patch.enabled === 'boolean') next.enabled = patch.enabled
+  if (patch.language === 'auto' || patch.language === 'zh' || patch.language === 'en') {
+    next.language = patch.language
+  }
   if (typeof patch.includeAssistantText === 'boolean') {
     next.includeAssistantText = patch.includeAssistantText
   }
@@ -387,6 +451,7 @@ export function toPublicSnapshot(settings, dataDir) {
     aiKeyMasked: aiKeyMask.masked,
     settings: {
       enabled: settings.enabled,
+      language: settings.language,
       events: { ...settings.events },
       includeAssistantText: settings.includeAssistantText,
       maxBodyChars: settings.maxBodyChars,
@@ -401,6 +466,7 @@ export function toPublicSnapshot(settings, dataDir) {
       },
     },
     eventMeta: EVENT_META,
+    eventMetaEn: EVENT_META_EN,
     lastStatus: loadLastStatus(dataDir),
   }
 }

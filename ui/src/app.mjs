@@ -3,18 +3,19 @@ import {
   applyDocumentTheme,
   applyHostStyleVariables,
 } from '@modelcontextprotocol/ext-apps'
+import { MESSAGES } from './i18n.mjs'
 
-const BARK_SOUNDS = [
-  { value: '', label: '默认（跟随 Bark App）' },
-  { value: 'minuet', label: 'minuet' },
-  { value: 'bell', label: 'bell' },
-  { value: 'chime', label: 'chime' },
-  { value: 'glass', label: 'glass' },
-  { value: 'horn', label: 'horn' },
-  { value: 'multiwayinvitation', label: 'multiwayinvitation' },
-  { value: 'newmail', label: 'newmail' },
-  { value: 'paymentsuccess', label: 'paymentsuccess' },
-  { value: 'silence', label: 'silence（静音）' },
+const BARK_SOUND_KEYS = [
+  '',
+  'minuet',
+  'bell',
+  'chime',
+  'glass',
+  'horn',
+  'multiwayinvitation',
+  'newmail',
+  'paymentsuccess',
+  'silence',
 ]
 
 const LEVEL_BADGE = {
@@ -25,11 +26,12 @@ const LEVEL_BADGE = {
 
 const CHART_COLORS = ['#4c8dff', '#f59e0b', '#34d399', '#a78bfa', '#f472b6', '#38bdf8']
 
-const app = new App({ name: 'agy-bark', version: '0.2.0' }, {})
+const app = new App({ name: 'agy-bark', version: '0.4.0' }, {})
 
 const state = {
   loading: true,
   snapshot: null,
+  hostLocale: navigator.language || 'zh-CN',
   tab: 'overview',
   range: 'today',
   status: 'all',
@@ -41,6 +43,16 @@ const state = {
 
 function el(id) {
   return document.getElementById(id)
+}
+
+function currentLang() {
+  const pref = state.snapshot?.settings?.language || 'auto'
+  if (pref === 'en' || pref === 'zh') return pref
+  return String(state.hostLocale || 'zh').toLowerCase().startsWith('zh') ? 'zh' : 'en'
+}
+
+function M() {
+  return MESSAGES[currentLang()] || MESSAGES.zh
 }
 
 function setFeedback(area, type, text) {
@@ -93,6 +105,27 @@ function formatShortTime(iso) {
   }
 }
 
+function applyStaticI18n() {
+  const m = M()
+  document.documentElement.lang = currentLang() === 'en' ? 'en' : 'zh-CN'
+  document.title = m.brandTitle
+  el('brand-title').textContent = m.brandTitle
+  el('loading-view').textContent = m.loading
+  el('btn-refresh').title = m.refreshTitle
+  el('btn-lang').textContent = m.langSwitchLabel
+  el('btn-lang').title = m.langSwitchTitle
+  el('history-search').placeholder = m.historySearchPh
+  el('custom-title').placeholder = m.customTitlePh
+  el('custom-body').placeholder = m.customBodyPh
+
+  for (const node of document.querySelectorAll('[data-i18n]')) {
+    const key = node.dataset.i18n
+    if (typeof m[key] === 'string') {
+      node.textContent = m[key]
+    }
+  }
+}
+
 function renderSparkline(container, values, strokeColor = '#4c8dff') {
   const w = 240
   const h = 28
@@ -113,6 +146,7 @@ function renderSparkline(container, values, strokeColor = '#4c8dff') {
 }
 
 function renderHeatmap(dashboard) {
+  const m = M()
   const grid = el('heatmap-grid')
   const axis = el('heat-axis')
   const heat = dashboard?.heatmap
@@ -140,32 +174,28 @@ function renderHeatmap(dashboard) {
           cell.style.background = palette[levelIdx]
         }
       }
-      cell.title = `时段 #${c + 1}：${val} 次`
+      cell.title = m.heatSlotTip(c + 1, val)
       frag.appendChild(cell)
     }
   }
   grid.innerHTML = ''
   grid.appendChild(frag)
 
-  const labels =
-    state.range === 'today'
-      ? ['00:00', '06:00', '12:00', '18:00', '现在']
-      : state.range === '7d'
-        ? ['6天前', '4天前', '2天前', '昨天', '现在']
-        : ['起点', '', '中期', '', '现在']
+  const labels = state.range === 'today' ? m.axisToday : state.range === '7d' ? m.axis7d : m.axisAll
   axis.innerHTML = labels.map((l) => `<span>${l}</span>`).join('')
 }
 
 function renderTimelines(dashboard) {
+  const m = M()
   const container = el('timeline-rows')
   const summary = el('timeline-summary')
   const rows = dashboard?.eventTimelines || []
   const kpi = dashboard?.kpi
 
-  summary.textContent = kpi && kpi.total > 0 ? `${kpi.successRate}% 成功` : '暂无数据'
+  summary.textContent = kpi && kpi.total > 0 ? m.timelineSummary(kpi.successRate) : m.noData
 
   if (rows.length === 0) {
-    container.innerHTML = '<div class="empty-state">当前时间范围内暂无推送记录，点击上方「发送测试推送」即可看到实时监控数据。</div>'
+    container.innerHTML = `<div class="empty-state">${escapeHtml(m.timelineEmpty)}</div>`
     return
   }
 
@@ -176,7 +206,7 @@ function renderTimelines(dashboard) {
 
     const name = document.createElement('div')
     name.className = 'timeline-name'
-    name.textContent = row.label
+    name.textContent = m.eventLabels[row.event] || row.label
 
     const bars = document.createElement('div')
     bars.className = 'timeline-bars'
@@ -197,9 +227,10 @@ function renderTimelines(dashboard) {
   }
 }
 
-function renderDonut(container, items, centerVal, centerSub) {
+function renderDonut(container, items, centerVal, centerSub, labelMapper) {
+  const m = M()
   if (!items || items.length === 0) {
-    container.innerHTML = '<div class="empty-state" style="width:100%;">暂无分布数据</div>'
+    container.innerHTML = `<div class="empty-state" style="width:100%;">${escapeHtml(m.donutEmpty)}</div>`
     return
   }
 
@@ -222,10 +253,11 @@ function renderDonut(container, items, centerVal, centerSub) {
   const legend = items
     .map((it, idx) => {
       const color = CHART_COLORS[idx % CHART_COLORS.length]
+      const label = labelMapper ? labelMapper(it) : it.label
       return `<div class="legend-item">
         <div class="legend-left">
           <span class="legend-dot" style="background:${color}"></span>
-          <span class="legend-name">${escapeHtml(it.label)}</span>
+          <span class="legend-name">${escapeHtml(label)}</span>
         </div>
         <span class="legend-right">${it.count} · ${it.pct}%</span>
       </div>`
@@ -256,6 +288,7 @@ function escapeHtml(str) {
 }
 
 function renderOverview() {
+  const m = M()
   const { urlConfigured, urlMasked, settings, dashboard } = state.snapshot
   const kpi = dashboard?.kpi || {
     total: 0,
@@ -271,57 +304,62 @@ function renderOverview() {
   el('filter-range').value = state.range
   el('filter-status').value = state.status
   el('time-range-label').textContent = dashboard
-    ? `${formatDateTime(dashboard.rangeStart)} - 现在`
+    ? `${formatDateTime(dashboard.rangeStart)} - ${m.now}`
     : ''
 
   el('kpi-total').textContent = String(kpi.total)
   el('kpi-total-meta').innerHTML = `
-    <span><span class="dot-ok">●</span> ${kpi.successCount} 成功</span>
-    <span><span class="dot-err">●</span> ${kpi.failCount} 失败</span>
+    <span><span class="dot-ok">●</span> ${kpi.successCount} ${escapeHtml(m.kpiSuccess)}</span>
+    <span><span class="dot-err">●</span> ${kpi.failCount} ${escapeHtml(m.kpiFail)}</span>
   `
   renderSparkline(el('spark-total'), kpi.sparkTotal, '#4c8dff')
 
   el('kpi-rate').textContent = `${kpi.successRate}%`
   el('kpi-rate-meta').textContent =
-    kpi.total > 0
-      ? `平均耗时 ${kpi.avgLatencyMs}ms · 连续成功 ${kpi.streak} 次`
-      : '等待首次推送'
+    kpi.total > 0 ? m.kpiRateMeta(kpi.avgLatencyMs, kpi.streak) : m.kpiWaiting
   renderSparkline(el('spark-latency'), kpi.sparkLatency, '#34d399')
 
   const enabledEvents = Object.values(settings.events || {}).filter(Boolean).length
   const totalEvents = Object.keys(settings.events || {}).length || 7
   const channelEl = el('kpi-channel')
   if (!urlConfigured) {
-    channelEl.textContent = '待配置 Bark'
+    channelEl.textContent = m.channelUnset
     channelEl.style.color = 'var(--warn)'
   } else if (!settings.enabled) {
-    channelEl.textContent = '已暂停推送'
+    channelEl.textContent = m.channelPaused
     channelEl.style.color = 'var(--text-2)'
   } else {
-    channelEl.textContent = 'Bark 已连通'
+    channelEl.textContent = m.channelReady
     channelEl.style.color = 'var(--ok)'
   }
   el('kpi-channel-meta').textContent = urlConfigured
-    ? `凭据 ${urlMasked} · 事件 ${enabledEvents}/${totalEvents}`
-    : `请在「设置」粘贴 Bark 地址 · 事件 ${enabledEvents}/${totalEvents}`
+    ? m.channelMetaReady(urlMasked, enabledEvents, totalEvents)
+    : m.channelMetaUnset(enabledEvents, totalEvents)
   el('kpi-channel-extra').textContent = settings.quietHours?.enabled
-    ? `勿扰时段：${settings.quietHours.start} - ${settings.quietHours.end}`
-    : '勿扰时段：未开启'
+    ? m.quietOn(settings.quietHours.start, settings.quietHours.end)
+    : m.quietOff
 
   el('btn-quick-test').disabled = !urlConfigured || state.busy
 
   renderHeatmap(dashboard)
   renderTimelines(dashboard)
-  renderDonut(el('donut-events'), dashboard?.eventDistribution || [], kpi.total, '次推送')
+  renderDonut(
+    el('donut-events'),
+    dashboard?.eventDistribution || [],
+    kpi.total,
+    m.donutEventsSub,
+    (it) => m.eventLabels[it.key] || it.label,
+  )
   renderDonut(
     el('donut-workspaces'),
     dashboard?.workspaceDistribution || [],
     (dashboard?.workspaceDistribution || []).length,
-    '个项目',
+    m.donutWorkspacesSub,
   )
 }
 
 function renderHistory() {
+  const m = M()
   const listEl = el('history-list')
   const items = state.snapshot?.dashboard?.recent || []
   const q = state.search.trim().toLowerCase()
@@ -334,7 +372,7 @@ function renderHistory() {
     : items
 
   if (filtered.length === 0) {
-    listEl.innerHTML = '<div class="empty-state">暂无匹配的推送记录</div>'
+    listEl.innerHTML = `<div class="empty-state">${escapeHtml(m.historyEmpty)}</div>`
     return
   }
 
@@ -349,9 +387,9 @@ function renderHistory() {
     const top = document.createElement('div')
     top.className = 'history-top'
     top.innerHTML = `
-      <span class="pill ${item.ok ? 'pill-ok' : 'pill-err'}">${item.ok ? '成功' : '失败'}</span>
+      <span class="pill ${item.ok ? 'pill-ok' : 'pill-err'}">${escapeHtml(item.ok ? m.historyOk : m.historyFail)}</span>
       <span class="history-title">${escapeHtml(item.title || 'Antigravity')}</span>
-      <span class="pill pill-muted">${escapeHtml(item.event)}</span>
+      <span class="pill pill-muted">${escapeHtml(m.eventLabels[item.event] || item.event)}</span>
     `
 
     const body = document.createElement('div')
@@ -369,7 +407,7 @@ function renderHistory() {
     const resendBtn = document.createElement('button')
     resendBtn.className = 'btn btn-sm'
     resendBtn.type = 'button'
-    resendBtn.textContent = '重发'
+    resendBtn.textContent = m.historyResend
     resendBtn.disabled = !state.snapshot.urlConfigured || state.busy
     resendBtn.addEventListener('click', () => {
       void sendTestOrCustom(
@@ -385,11 +423,12 @@ function renderHistory() {
 }
 
 function renderRules() {
-  const { settings, eventMeta } = state.snapshot
+  const { settings, eventMeta, eventMetaEn } = state.snapshot
+  const activeMeta = currentLang() === 'en' && eventMetaEn ? eventMetaEn : eventMeta
   const container = el('events-list')
   container.innerHTML = ''
 
-  for (const [key, meta] of Object.entries(eventMeta || {})) {
+  for (const [key, meta] of Object.entries(activeMeta || {})) {
     const row = document.createElement('label')
     row.className = 'event-row'
 
@@ -424,21 +463,20 @@ function renderRules() {
 }
 
 function renderSettings() {
+  const m = M()
   const { urlConfigured, urlMasked, settings } = state.snapshot
 
   el('master-enabled').checked = Boolean(settings.enabled)
 
   const urlInput = el('bark-url-input')
-  urlInput.placeholder = urlConfigured
-    ? `已配置：${urlMasked}（粘贴新地址可替换）`
-    : 'https://api.day.app/你的key（支持直接粘贴 curl 示例）'
+  urlInput.placeholder = urlConfigured ? m.urlPhConfigured(urlMasked) : m.urlPhUnconfigured
 
   const badge = el('url-config-badge')
   if (urlConfigured) {
-    badge.textContent = `已配置 · ${urlMasked}`
+    badge.textContent = m.badgeConfigured(urlMasked)
     badge.className = 'pill pill-ok'
   } else {
-    badge.textContent = '未配置'
+    badge.textContent = m.badgeUnconfigured
     badge.className = 'pill pill-warn'
   }
 
@@ -455,17 +493,16 @@ function renderSettings() {
   }
 
   const soundSelect = el('bark-sound')
-  if (soundSelect.options.length === 0) {
-    for (const opt of BARK_SOUNDS) {
-      const optionEl = document.createElement('option')
-      optionEl.value = opt.value
-      optionEl.textContent = opt.label
-      soundSelect.appendChild(optionEl)
-    }
+  soundSelect.innerHTML = ''
+  for (const val of BARK_SOUND_KEYS) {
+    const optionEl = document.createElement('option')
+    optionEl.value = val
+    optionEl.textContent =
+      val === '' ? m.soundDefault : val === 'silence' ? m.soundSilence : val
+    soundSelect.appendChild(optionEl)
   }
   soundSelect.value = settings.sound || ''
 
-  // AI Summary settings
   const ai = settings.aiSummary || {
     enabled: false,
     baseUrl: 'https://api.deepseek.com/v1',
@@ -477,14 +514,14 @@ function renderSettings() {
   if (document.activeElement !== el('ai-base-url')) el('ai-base-url').value = ai.baseUrl || ''
   if (document.activeElement !== el('ai-model')) el('ai-model').value = ai.model || ''
   el('ai-api-key').placeholder = aiKeyConfigured
-    ? `已配置：${aiKeyMasked}（输入新 Key 可替换）`
-    : 'sk-...（仅存本机 0600，不暴露给模型）'
+    ? m.aiKeyPhConfigured(aiKeyMasked)
+    : m.aiKeyPhUnconfigured
   const aiBadge = el('ai-key-badge')
   if (ai.enabled) {
-    aiBadge.textContent = aiKeyConfigured ? `AI 已启用 · ${aiKeyMasked}` : 'AI 已启用（无 Key）'
+    aiBadge.textContent = m.aiBadgeOn(aiKeyConfigured ? aiKeyMasked : '')
     aiBadge.className = 'pill pill-ok'
   } else {
-    aiBadge.textContent = '本地净化模式'
+    aiBadge.textContent = m.aiBadgeOff
     aiBadge.className = 'pill pill-muted'
   }
   el('btn-clear-ai-key').disabled = !aiKeyConfigured || state.busy
@@ -500,6 +537,7 @@ function renderTabs() {
 }
 
 function render() {
+  applyStaticI18n()
   if (state.loading || !state.snapshot) {
     el('loading-view').classList.remove('hidden')
     el('main-view').classList.add('hidden')
@@ -529,12 +567,12 @@ async function refreshSnapshot() {
     }
   } catch (err) {
     state.loading = false
-    setFeedback('overview', 'error', `加载失败：${err?.message || '未知错误'}`)
+    setFeedback('overview', 'error', err?.message || 'Error')
     render()
   }
 }
 
-async function savePatch(patch, feedbackArea = 'url') {
+async function savePatch(patch, feedbackArea = 'url', showSuccess = true) {
   state.busy = true
   render()
   try {
@@ -545,12 +583,12 @@ async function savePatch(patch, feedbackArea = 'url') {
     const sc = result?.structuredContent
     if (sc?.ok && sc.snapshot) {
       state.snapshot = sc.snapshot
-      setFeedback(feedbackArea, 'success', '设置已保存')
+      if (showSuccess) setFeedback(feedbackArea, 'success', M().fbSaved)
     } else {
-      setFeedback(feedbackArea, 'error', sc?.error || '保存失败')
+      setFeedback(feedbackArea, 'error', sc?.error || 'Error')
     }
   } catch (err) {
-    setFeedback(feedbackArea, 'error', `保存失败：${err?.message || '未知错误'}`)
+    setFeedback(feedbackArea, 'error', err?.message || 'Error')
   } finally {
     state.busy = false
     render()
@@ -559,7 +597,7 @@ async function savePatch(patch, feedbackArea = 'url') {
 
 async function sendTestOrCustom(payload = {}, feedbackArea = 'url') {
   state.busy = true
-  setFeedback(feedbackArea, 'info', '正在发送推送…')
+  setFeedback(feedbackArea, 'info', M().fbSending)
   render()
   try {
     const result = await app.callServerTool({
@@ -569,12 +607,12 @@ async function sendTestOrCustom(payload = {}, feedbackArea = 'url') {
     const sc = result?.structuredContent
     if (sc?.snapshot) state.snapshot = sc.snapshot
     if (sc?.ok) {
-      setFeedback(feedbackArea, 'success', sc.message || '推送已发送')
+      setFeedback(feedbackArea, 'success', currentLang() === 'en' ? M().fbSent : (sc.message || M().fbSent))
     } else {
-      setFeedback(feedbackArea, 'error', sc?.error || '推送失败')
+      setFeedback(feedbackArea, 'error', sc?.error || 'Error')
     }
   } catch (err) {
-    setFeedback(feedbackArea, 'error', `推送失败：${err?.message || '未知错误'}`)
+    setFeedback(feedbackArea, 'error', err?.message || 'Error')
   } finally {
     state.busy = false
     render()
@@ -588,6 +626,11 @@ function bindEvents() {
       renderTabs()
     })
   }
+
+  el('btn-lang').addEventListener('click', () => {
+    const nextLang = currentLang() === 'en' ? 'zh' : 'en'
+    void savePatch({ language: nextLang }, 'overview', false)
+  })
 
   el('btn-refresh').addEventListener('click', () => void refreshSnapshot())
 
@@ -628,10 +671,10 @@ function bindEvents() {
       })
       if (result?.structuredContent?.snapshot) {
         state.snapshot = result.structuredContent.snapshot
-        setFeedback('history', 'success', '已清空推送历史')
+        setFeedback('history', 'success', M().historyCleared)
       }
     } catch (err) {
-      setFeedback('history', 'error', `清空失败：${err?.message || '未知错误'}`)
+      setFeedback('history', 'error', err?.message || 'Error')
     } finally {
       state.busy = false
       render()
@@ -660,7 +703,7 @@ function bindEvents() {
     const input = el('bark-url-input')
     const val = input.value.trim()
     if (!val) {
-      setFeedback('url', 'error', '请先输入或粘贴 Bark 推送地址')
+      setFeedback('url', 'error', M().fbUrlRequired)
       return
     }
     input.value = ''
@@ -687,10 +730,10 @@ function bindEvents() {
       })
       if (result?.structuredContent?.snapshot) {
         state.snapshot = result.structuredContent.snapshot
-        setFeedback('url', 'success', '已清除 Bark 推送地址')
+        setFeedback('url', 'success', M().fbUrlCleared)
       }
     } catch (err) {
-      setFeedback('url', 'error', `清除失败：${err?.message || '未知错误'}`)
+      setFeedback('url', 'error', err?.message || 'Error')
     } finally {
       state.busy = false
       render()
@@ -704,7 +747,7 @@ function bindEvents() {
   el('btn-save-content').addEventListener('click', () => {
     const chars = Number(el('max-body-chars').value.trim())
     if (!Number.isFinite(chars) || chars < 1 || chars > 4000) {
-      setFeedback('content', 'error', '正文长度上限需在 1 ~ 4000 之间')
+      setFeedback('content', 'error', M().fbCharsInvalid)
       return
     }
     void savePatch(
@@ -722,7 +765,7 @@ function bindEvents() {
     const model = el('ai-model').value.trim()
     const apiKeyDraft = el('ai-api-key').value.trim()
     if (!baseUrl || !model) {
-      setFeedback('ai', 'error', '请填写有效的 Base URL 和模型名称')
+      setFeedback('ai', 'error', M().fbAiFieldsRequired)
       return
     }
     const aiPatch = {
@@ -751,10 +794,10 @@ function bindEvents() {
       })
       if (result?.structuredContent?.snapshot) {
         state.snapshot = result.structuredContent.snapshot
-        setFeedback('ai', 'success', '已清除 AI API Key')
+        setFeedback('ai', 'success', M().fbAiKeyCleared)
       }
     } catch (err) {
-      setFeedback('ai', 'error', `清除失败：${err?.message || '未知错误'}`)
+      setFeedback('ai', 'error', err?.message || 'Error')
     } finally {
       state.busy = false
       render()
@@ -763,22 +806,18 @@ function bindEvents() {
 
   el('btn-test-ai').addEventListener('click', async () => {
     state.busy = true
-    setFeedback('ai', 'info', '正在测试 AI 摘要效果…')
+    setFeedback('ai', 'info', M().fbAiTesting)
     render()
     try {
       const result = await app.callServerTool({ name: 'bark_test_ai_summary', arguments: {} })
       const sc = result?.structuredContent
       if (sc?.usedAi) {
-        setFeedback('ai', 'success', `AI 摘要成功：${sc.text}`)
+        setFeedback('ai', 'success', M().fbAiSuccess(sc.text))
       } else {
-        setFeedback(
-          'ai',
-          'error',
-          `AI 调用未生效（${sc?.aiError || '未配置 Key 或网络异常'}），已降级为本地净化：${sc?.text || ''}`,
-        )
+        setFeedback('ai', 'error', M().fbAiFallback(sc?.aiError || 'Error', sc?.text || ''))
       }
     } catch (err) {
-      setFeedback('ai', 'error', `测试失败：${err?.message || '未知错误'}`)
+      setFeedback('ai', 'error', err?.message || 'Error')
     } finally {
       state.busy = false
       render()
@@ -788,7 +827,7 @@ function bindEvents() {
   el('btn-send-custom').addEventListener('click', () => {
     const body = el('custom-body').value.trim()
     if (!body) {
-      setFeedback('custom', 'error', '请输入通知正文内容')
+      setFeedback('custom', 'error', M().fbBodyRequired)
       return
     }
     const title = el('custom-title').value.trim() || 'Antigravity'
@@ -807,8 +846,10 @@ function bindEvents() {
 
 function applyHostContext(ctx) {
   if (!ctx) return
+  if (ctx.locale) state.hostLocale = ctx.locale
   if (ctx.theme) applyDocumentTheme(ctx.theme)
   if (ctx.styles?.variables) applyHostStyleVariables(ctx.styles.variables)
+  if (!state.loading) render()
 }
 
 app.ontoolinput = () => {

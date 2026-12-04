@@ -1,7 +1,14 @@
 {
   "name": "agy-bark",
-  "version": "0.3.0",
-  "description": "Antigravity native Bark iOS push notification plugin with lifecycle hooks and MCP App settings panel.",
+  "version": "0.4.0",
+  "description": "Antigravity native Notification Center & Bark iOS push plugin with lifecycle hooks, MCP App dashboard, AI summary, and EN/ZH i18n.",
+  "keywords": [
+    "antigravity-plugin",
+    "antigravity",
+    "bark",
+    "ios-notifications",
+    "mcp-app"
+  ],
   "type": "module",
   "license": "MIT",
   "homepage": "https://github.com/pc439527/agy-bark#readme",

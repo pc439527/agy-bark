@@ -11,7 +11,7 @@ import {
   intentOfHookPayload,
   workspaceTitleOf,
 } from './hook-logic.mjs'
-import { EVENT_META, isInQuietHours, loadSettings, resolveDataDir } from './settings.mjs'
+import { getEventMeta, isInQuietHours, loadSettings, resolveDataDir, resolveLanguage } from './settings.mjs'
 import { extractLastAssistantText } from './transcript.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -36,9 +36,10 @@ function main() {
       const settings = loadSettings(dataDir)
 
       if (settings.enabled && settings.barkUrl.length > 0) {
-        const intent = intentOfHookPayload(payload)
+        const lang = resolveLanguage(settings.language)
+        const intent = intentOfHookPayload(payload, lang)
         if (intent && settings.events[intent.flag]) {
-          const meta = EVENT_META[intent.flag]
+          const meta = getEventMeta(lang)[intent.flag]
           const quietBlocked =
             isInQuietHours(settings.quietHours) &&
             !(settings.quietHours.allowUrgent && meta.level === 'timeSensitive')
@@ -54,6 +55,7 @@ function main() {
                 title: workspace,
                 subtitle: intent.headline,
                 workspace,
+                lang,
                 body: composeBody(intent, settings, assistantText),
                 detail: intent.detail || '',
                 assistantText: intent.includeTranscript ? assistantText.slice(0, 2000) : '',

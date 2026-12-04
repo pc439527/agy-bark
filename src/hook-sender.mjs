@@ -31,7 +31,7 @@ async function main() {
         assistantText: payload.assistantText,
       },
       settings.aiSummary,
-      { maxBodyChars: settings.maxBodyChars || 160 },
+      { maxBodyChars: settings.maxBodyChars || 160, lang: payload.lang || 'zh' },
     )
     if (summary.text) {
       finalBody = summary.text
