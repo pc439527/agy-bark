@@ -1,0 +1,286 @@
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+
+export const MIN_BODY_CHARS = 1
+export const MAX_BODY_CHARS = 4000
+
+export const DEFAULT_EVENTS = {
+  completed: true,
+  error: true,
+  blocked: true,
+  aborted: false,
+  maxLimits: true,
+  question: true,
+  planReview: true,
+}
+
+export const DEFAULT_SETTINGS = {
+  enabled: true,
+  barkUrl: '',
+  events: { ...DEFAULT_EVENTS },
+  includeAssistantText: true,
+  maxBodyChars: 300,
+  group: 'Antigravity',
+  sound: '',
+}
+
+export const EVENT_META = {
+  completed: {
+    headline: '✅ 任务完成',
+    level: 'active',
+    label: '任务完成',
+    description: 'Agent 正常完成当前回合',
+  },
+  error: {
+    headline: '❌ 执行失败',
+    level: 'timeSensitive',
+    label: '执行失败',
+    description: '当前回合因错误终止',
+  },
+  blocked: {
+    headline: '🚫 执行被阻塞',
+    level: 'timeSensitive',
+    label: '执行被阻塞',
+    description: '执行被自定义钩子或规则终止',
+  },
+  aborted: {
+    headline: '⏹ 已中止',
+    level: 'passive',
+    label: '已中止',
+    description: '你手动取消了当前回合',
+  },
+  maxLimits: {
+    headline: '⚠️ 达到上限',
+    level: 'timeSensitive',
+    label: '达到上限',
+    description: '达到 Token 预算或最大调用次数上限',
+  },
+  question: {
+    headline: '❓ 等待你的回答',
+    level: 'timeSensitive',
+    label: '等待你的回答',
+    description: 'Agent 发起提问等待你选择或回复',
+  },
+  planReview: {
+    headline: '📋 计划待确认',
+    level: 'timeSensitive',
+    label: '计划待确认',
+    description: 'Agent 提交了需要你确认的方案文档',
+  },
+}
+
+export const EVENT_KEYS = Object.keys(EVENT_META)
+
+/**
+ * Normalize a Bark endpoint.
+ * Accepts plain V2 base URLs (`https://api.day.app/<key>` or self-hosted `/bark/<key>`),
+ * legacy GET URLs (`https://api.day.app/<key>/title/body?...`), or pasted `curl` commands.
+ */
+export function sanitizeBarkUrl(input) {
+  if (typeof input !== 'string') return ''
+  let value = input.trim()
+  if (value.length === 0) return ''
+
+  const embedded = value.match(/https?:\/\/[^\s'"`<>\\]+/i)
+  if (embedded !== null && embedded[0].length < value.length) {
+    value = embedded[0]
+  }
+
+  let parsed
+  try {
+    parsed = new URL(value)
+  } catch {
+    return ''
+  }
+
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return ''
+
+  const segments = parsed.pathname.split('/').filter((part) => part.length > 0)
+  if (segments.length >= 3) {
+    parsed.pathname = `/${segments[0]}`
+  }
+
+  parsed.search = ''
+  parsed.hash = ''
+  return parsed.toString().replace(/\/+$/, '')
+}
+
+export function maskBarkUrl(url) {
+  const normalized = sanitizeBarkUrl(url)
+  if (normalized.length === 0) {
+    return { configured: false, masked: '' }
+  }
+  return {
+    configured: true,
+    masked: `••••••••${normalized.slice(-4)}`,
+  }
+}
+
+export function resolveDataDir(explicitDir) {
+  if (explicitDir && explicitDir.trim().length > 0) return explicitDir.trim()
+  if (process.env.PLUGIN_DATA && process.env.PLUGIN_DATA.trim().length > 0) {
+    return process.env.PLUGIN_DATA.trim()
+  }
+  if (process.env.AGY_BARK_DATA_DIR && process.env.AGY_BARK_DATA_DIR.trim().length > 0) {
+    return process.env.AGY_BARK_DATA_DIR.trim()
+  }
+  return path.join(os.homedir(), '.gemini', 'antigravity', 'plugin_data', 'agy-bark')
+}
+
+export function settingsFilePath(dataDir) {
+  return path.join(resolveDataDir(dataDir), 'settings.json')
+}
+
+export function statusFilePath(dataDir) {
+  return path.join(resolveDataDir(dataDir), 'status.json')
+}
+
+export function normalizeSettings(raw) {
+  const src = raw && typeof raw === 'object' ? raw : {}
+  const rawEvents = src.events && typeof src.events === 'object' ? src.events : {}
+  const events = {}
+  for (const key of EVENT_KEYS) {
+    events[key] = typeof rawEvents[key] === 'boolean' ? rawEvents[key] : DEFAULT_EVENTS[key]
+  }
+
+  const maxBodyRaw = Number(src.maxBodyChars)
+  const maxBodyChars = Number.isFinite(maxBodyRaw)
+    ? Math.min(MAX_BODY_CHARS, Math.max(MIN_BODY_CHARS, Math.round(maxBodyRaw)))
+    : DEFAULT_SETTINGS.maxBodyChars
+
+  return {
+    enabled: typeof src.enabled === 'boolean' ? src.enabled : DEFAULT_SETTINGS.enabled,
+    barkUrl: typeof src.barkUrl === 'string' ? sanitizeBarkUrl(src.barkUrl) : '',
+    events,
+    includeAssistantText:
+      typeof src.includeAssistantText === 'boolean'
+        ? src.includeAssistantText
+        : DEFAULT_SETTINGS.includeAssistantText,
+    maxBodyChars,
+    group:
+      typeof src.group === 'string' && src.group.trim().length > 0
+        ? src.group.trim().slice(0, 64)
+        : DEFAULT_SETTINGS.group,
+    sound: typeof src.sound === 'string' ? src.sound.trim().slice(0, 64) : '',
+  }
+}
+
+export function loadSettings(dataDir) {
+  const file = settingsFilePath(dataDir)
+  try {
+    const text = fs.readFileSync(file, 'utf8')
+    return normalizeSettings(JSON.parse(text))
+  } catch {
+    return normalizeSettings(DEFAULT_SETTINGS)
+  }
+}
+
+function writeJsonAtomic(filePath, data, mode = 0o600) {
+  const dir = path.dirname(filePath)
+  fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
+  const tmpPath = `${filePath}.${process.pid}.${Date.now()}.tmp`
+  fs.writeFileSync(tmpPath, `${JSON.stringify(data, null, 2)}\n`, { mode })
+  fs.renameSync(tmpPath, filePath)
+  try {
+    fs.chmodSync(filePath, mode)
+  } catch {
+    // Best-effort on platforms where chmod is restricted
+  }
+}
+
+export function saveSettingsPatch(patch, dataDir) {
+  const current = loadSettings(dataDir)
+  const next = {
+    ...current,
+    events: { ...current.events },
+  }
+
+  if (typeof patch.enabled === 'boolean') next.enabled = patch.enabled
+  if (typeof patch.includeAssistantText === 'boolean') {
+    next.includeAssistantText = patch.includeAssistantText
+  }
+  if (patch.maxBodyChars !== undefined) {
+    const parsed = Number(patch.maxBodyChars)
+    if (!Number.isFinite(parsed)) {
+      throw new Error('正文长度上限必须是有效数字')
+    }
+    next.maxBodyChars = Math.min(MAX_BODY_CHARS, Math.max(MIN_BODY_CHARS, Math.round(parsed)))
+  }
+  if (typeof patch.group === 'string') {
+    const trimmed = patch.group.trim()
+    if (trimmed.length > 0) next.group = trimmed.slice(0, 64)
+  }
+  if (typeof patch.sound === 'string') {
+    next.sound = patch.sound.trim().slice(0, 64)
+  }
+  if (patch.events && typeof patch.events === 'object') {
+    for (const key of EVENT_KEYS) {
+      if (typeof patch.events[key] === 'boolean') {
+        next.events[key] = patch.events[key]
+      }
+    }
+  }
+  if (patch.barkUrl !== undefined) {
+    if (patch.barkUrl === '') {
+      next.barkUrl = ''
+    } else {
+      const normalized = sanitizeBarkUrl(patch.barkUrl)
+      if (normalized.length === 0) {
+        throw new Error('Bark 推送地址无效，请填写 http(s) 基础地址（如 https://api.day.app/你的key）或直接粘贴 curl 示例')
+      }
+      next.barkUrl = normalized
+    }
+  }
+
+  const finalSettings = normalizeSettings(next)
+  writeJsonAtomic(settingsFilePath(dataDir), finalSettings, 0o600)
+  return finalSettings
+}
+
+export function loadLastStatus(dataDir) {
+  try {
+    const text = fs.readFileSync(statusFilePath(dataDir), 'utf8')
+    const parsed = JSON.parse(text)
+    if (parsed && typeof parsed === 'object') return parsed
+  } catch {
+    // ignore missing or corrupt status file
+  }
+  return null
+}
+
+export function recordPushStatus(entry, dataDir) {
+  try {
+    writeJsonAtomic(
+      statusFilePath(dataDir),
+      {
+        timestamp: new Date().toISOString(),
+        ok: Boolean(entry.ok),
+        event: entry.event ?? 'unknown',
+        title: entry.title ?? '',
+        message: entry.message ?? '',
+      },
+      0o600,
+    )
+  } catch {
+    // Never fail notification flow because of status logging
+  }
+}
+
+export function toPublicSnapshot(settings, dataDir) {
+  const { configured, masked } = maskBarkUrl(settings.barkUrl)
+  return {
+    urlConfigured: configured,
+    urlMasked: masked,
+    settings: {
+      enabled: settings.enabled,
+      events: { ...settings.events },
+      includeAssistantText: settings.includeAssistantText,
+      maxBodyChars: settings.maxBodyChars,
+      group: settings.group,
+      sound: settings.sound,
+    },
+    eventMeta: EVENT_META,
+    lastStatus: loadLastStatus(dataDir),
+  }
+}

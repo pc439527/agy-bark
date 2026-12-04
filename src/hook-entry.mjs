@@ -1,0 +1,81 @@
+#!/usr/bin/env node
+import { spawn } from 'node:child_process'
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { claimDedupKey } from './dedup.mjs'
+import {
+  composeBody,
+  dedupKeyOfHookPayload,
+  hookPassThroughOutput,
+  intentOfHookPayload,
+  workspaceTitleOf,
+} from './hook-logic.mjs'
+import { EVENT_META, loadSettings, resolveDataDir } from './settings.mjs'
+import { extractLastAssistantText } from './transcript.mjs'
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
+
+function readStdinJson() {
+  try {
+    const raw = fs.readFileSync(0, 'utf8').trim()
+    if (!raw) return null
+    return JSON.parse(raw)
+  } catch {
+    return null
+  }
+}
+
+function main() {
+  const payload = readStdinJson()
+  const out = hookPassThroughOutput(payload?.hookEventName)
+
+  try {
+    if (payload) {
+      const dataDir = resolveDataDir()
+      const settings = loadSettings(dataDir)
+
+      if (settings.enabled && settings.barkUrl.length > 0) {
+        const intent = intentOfHookPayload(payload)
+        if (intent && settings.events[intent.flag]) {
+          const dedupKey = dedupKeyOfHookPayload(payload, intent)
+          if (claimDedupKey(dedupKey, { dataDir })) {
+            const assistantText =
+              intent.includeTranscript && settings.includeAssistantText
+                ? extractLastAssistantText(payload.transcriptPath)
+                : ''
+            const meta = EVENT_META[intent.flag]
+            const barkPayload = {
+              title: workspaceTitleOf(payload),
+              body: composeBody(intent, settings, assistantText),
+              group: settings.group,
+              level: meta.level,
+              sound: settings.sound || undefined,
+              event: intent.flag,
+            }
+
+            // Spawn detached worker so network latency/timeout never stalls the sync hook.
+            // Bark URL is NOT passed via argv or env — the worker reads it from settings.json.
+            const senderPath = path.join(__dirname, 'hook-sender.mjs')
+            const child = spawn(process.execPath, [senderPath], {
+              detached: true,
+              stdio: 'ignore',
+              env: {
+                ...process.env,
+                PLUGIN_DATA: dataDir,
+                AGY_BARK_PAYLOAD: JSON.stringify(barkPayload),
+              },
+            })
+            child.unref()
+          }
+        }
+      }
+    }
+  } catch {
+    // Never break the agent execution loop on notification errors
+  }
+
+  process.stdout.write(`${JSON.stringify(out)}\n`)
+}
+
+main()

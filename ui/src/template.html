@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Bark 通知</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg-1: var(--color-background-primary, #ffffff);
+      --bg-2: var(--color-background-secondary, #f5f6f8);
+      --bg-3: var(--color-background-tertiary, #eceef2);
+      --text-1: var(--color-text-primary, #1a1c1e);
+      --text-2: var(--color-text-secondary, #5c6370);
+      --text-3: var(--color-text-tertiary, #8a919e);
+      --border: var(--color-border-primary, #dcdfe6);
+      --accent: var(--color-ring-primary, #2563eb);
+      --ok-bg: var(--color-background-success, rgba(22, 163, 74, 0.12));
+      --ok-fg: var(--color-text-success, #15803d);
+      --warn-bg: var(--color-background-warning, rgba(217, 119, 6, 0.14));
+      --warn-fg: var(--color-text-warning, #b45309);
+      --err-bg: var(--color-background-danger, rgba(220, 38, 38, 0.12));
+      --err-fg: var(--color-text-danger, #b91c1c);
+      --info-bg: var(--color-background-info, rgba(37, 99, 235, 0.12));
+      --info-fg: var(--color-text-info, #1d4ed8);
+      --font: var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 16px;
+      background: var(--bg-1);
+      color: var(--text-1);
+      font-family: var(--font);
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 680px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .hidden { display: none !important; }
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .header-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 16px;
+      font-weight: 600;
+      margin: 0;
+    }
+
+    .header-sub {
+      font-size: 12px;
+      color: var(--text-2);
+      margin: 2px 0 0;
+    }
+
+    .card {
+      background: var(--bg-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .card-title {
+      font-size: 13px;
+      font-weight: 600;
+      margin: 0;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 500;
+    }
+    .pill-on { background: var(--ok-bg); color: var(--ok-fg); }
+    .pill-off { background: var(--bg-3); color: var(--text-2); }
+    .pill-warn { background: var(--warn-bg); color: var(--warn-fg); }
+
+    .switch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      cursor: pointer;
+    }
+
+    .switch-row input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    input[type="text"],
+    input[type="password"],
+    input[type="number"],
+    select {
+      flex: 1;
+      min-width: 180px;
+      padding: 7px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg-1);
+      color: var(--text-1);
+      font: inherit;
+      outline: none;
+    }
+
+    input:focus, select:focus {
+      border-color: var(--accent);
+    }
+
+    button {
+      padding: 7px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg-1);
+      color: var(--text-1);
+      font: inherit;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    button:hover:not(:disabled) {
+      background: var(--bg-3);
+    }
+
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    button.primary:hover:not(:disabled) {
+      opacity: 0.9;
+      background: var(--accent);
+    }
+
+    .hint {
+      font-size: 12px;
+      color: var(--text-2);
+      margin: 0;
+    }
+
+    .muted {
+      color: var(--text-3);
+      font-size: 12px;
+    }
+
+    .feedback {
+      padding: 7px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+    }
+    .feedback-success { background: var(--ok-bg); color: var(--ok-fg); }
+    .feedback-error { background: var(--err-bg); color: var(--err-fg); }
+    .feedback-info { background: var(--info-bg); color: var(--info-fg); }
+
+    .events-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .event-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: var(--bg-1);
+      border: 1px solid var(--border);
+      cursor: pointer;
+    }
+
+    .event-row input[type="checkbox"] {
+      margin-top: 2px;
+      width: 15px;
+      height: 15px;
+      accent-color: var(--accent);
+    }
+
+    .event-text {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .event-title {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 500;
+    }
+
+    .event-desc {
+      font-size: 11.5px;
+      color: var(--text-2);
+      margin-top: 2px;
+    }
+
+    .level-badge {
+      font-size: 10px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-weight: 500;
+    }
+    .badge-active { background: var(--info-bg); color: var(--info-fg); }
+    .badge-urgent { background: var(--warn-bg); color: var(--warn-fg); }
+    .badge-passive { background: var(--bg-3); color: var(--text-2); }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 10px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .field label {
+      font-size: 12px;
+      color: var(--text-2);
+    }
+
+    .status-box {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: var(--bg-1);
+      border: 1px solid var(--border);
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .dot-ok { background: var(--ok-fg); }
+    .dot-err { background: var(--err-fg); }
+
+    .status-main { font-weight: 500; font-size: 12.5px; }
+    .status-sub { font-size: 11.5px; color: var(--text-2); }
+
+    .footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--text-2);
+      padding-top: 4px;
+    }
+
+    .footer a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+    .footer a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div id="loading-view" class="hint">正在加载 Bark 通知设置…</div>
+
+    <div id="main-view" class="hidden" style="display:flex;flex-direction:column;gap:14px;">
+      <div class="header">
+        <div>
+          <h1 class="header-title">🔔 Bark 通知</h1>
+          <p class="header-sub">通过 Bark 将 Antigravity 任务状态实时推送到 iPhone</p>
+        </div>
+        <span id="master-status-pill" class="pill pill-on">已启用</span>
+      </div>
+
+      <div class="card">
+        <label class="switch-row">
+          <div>
+            <div class="card-title">启用 Bark 推送通知</div>
+            <div class="hint">关闭后将暂停所有自动生命周期推送（仍可手动测试）</div>
+          </div>
+          <input id="master-enabled" type="checkbox" />
+        </label>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">Bark 推送地址</h2>
+          <span id="url-config-badge" class="pill pill-warn">未配置</span>
+        </div>
+        <div class="input-row">
+          <input id="bark-url-input" type="password" autocomplete="off" spellcheck="false" />
+          <button id="btn-save-url" class="primary" type="button">保存地址</button>
+          <button id="btn-test-push" type="button">测试推送</button>
+          <button id="btn-clear-url" type="button">清除</button>
+        </div>
+        <p class="hint">
+          在 iPhone 安装 Bark 后复制基础地址（如 <code>https://api.day.app/你的key</code>），也支持直接粘贴 <code>curl</code> 示例。地址仅保存在本机 <code>0600</code> 配置文件中，永不回传前端或暴露给模型。
+        </p>
+        <div id="url-feedback" class="feedback hidden" role="status"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">通知事件（7 项）</h2>
+          <span class="muted">按事件自动匹配 Bark 优先级</span>
+        </div>
+        <div id="events-list" class="events-list"></div>
+        <p class="hint">
+          注：Antigravity 当前 Hooks 机制暂未暴露独立的权限授权弹窗事件，其余回合结束、报错、提问及计划待确认均可原生触发。
+        </p>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">通知内容与样式</h2>
+        </div>
+        <label class="switch-row">
+          <span>回合结束时附带 AI 最后一段回复</span>
+          <input id="include-assistant-text" type="checkbox" />
+        </label>
+        <div class="grid-2">
+          <div class="field">
+            <label for="max-body-chars">正文最大字数（1–4000）</label>
+            <input id="max-body-chars" type="number" min="1" max="4000" />
+          </div>
+          <div class="field">
+            <label for="bark-group">Bark 分组（Group）</label>
+            <input id="bark-group" type="text" maxlength="64" />
+          </div>
+          <div class="field">
+            <label for="bark-sound">提示音（Sound）</label>
+            <select id="bark-sound"></select>
+          </div>
+        </div>
+        <div class="input-row">
+          <button id="btn-save-content" class="primary" type="button">保存内容设置</button>
+        </div>
+        <div id="content-feedback" class="feedback hidden" role="status"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">最近一次推送状态</h2>
+          <button id="btn-refresh-status" type="button">刷新</button>
+        </div>
+        <div id="last-status-box" class="status-box"></div>
+      </div>
+
+      <div class="footer">
+        <span>agy-bark · Antigravity 原生插件</span>
+        <a id="bark-repo-link" href="https://github.com/Finb/Bark">Bark 开源仓库 ↗</a>
+      </div>
+    </div>
+  </div>
+  <script type="module">/*__APP_BUNDLE__*/</script>
+</body>
+</html>

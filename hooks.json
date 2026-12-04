@@ -1,0 +1,35 @@
+{
+  "agy-bark-notify": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "node ./src/hook-entry.mjs",
+        "timeout": 5
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "ask_question",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ./src/hook-entry.mjs",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "write_file|edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ./src/hook-entry.mjs",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "name": "agy-bark",
+  "displayName": "Bark 通知",
+  "version": "0.1.0",
+  "description": "通过 Bark 将 Antigravity 任务完成、执行失败、提问、计划待确认等事件实时推送到 iPhone，内置原生设置面板与凭据脱敏隔离。",
+  "logo": "assets/logo.svg",
+  "homepage": "https://github.com/pc439527/agy-bark",
+  "repository": "https://github.com/pc439527/agy-bark",
+  "suggestedPrompts": [
+    "打开 Bark 通知设置面板",
+    "用 Bark 给我的手机发一条测试通知",
+    "检查当前 Bark 通知配置状态"
+  ]
+}
