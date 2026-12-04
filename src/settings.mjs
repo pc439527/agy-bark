@@ -15,6 +15,13 @@ export const DEFAULT_EVENTS = {
   planReview: true,
 }
 
+export const DEFAULT_QUIET_HOURS = {
+  enabled: false,
+  start: '23:00',
+  end: '08:00',
+  allowUrgent: true,
+}
+
 export const DEFAULT_SETTINGS = {
   enabled: true,
   barkUrl: '',
@@ -23,6 +30,7 @@ export const DEFAULT_SETTINGS = {
   maxBodyChars: 300,
   group: 'Antigravity',
   sound: '',
+  quietHours: { ...DEFAULT_QUIET_HOURS },
 }
 
 export const EVENT_META = {
@@ -136,6 +144,34 @@ export function statusFilePath(dataDir) {
   return path.join(resolveDataDir(dataDir), 'status.json')
 }
 
+const HHMM_RE = /^([01]\d|2[0-3]):([0-5]\d)$/
+
+export function normalizeQuietHours(raw) {
+  const src = raw && typeof raw === 'object' ? raw : {}
+  return {
+    enabled: typeof src.enabled === 'boolean' ? src.enabled : DEFAULT_QUIET_HOURS.enabled,
+    start: typeof src.start === 'string' && HHMM_RE.test(src.start.trim()) ? src.start.trim() : DEFAULT_QUIET_HOURS.start,
+    end: typeof src.end === 'string' && HHMM_RE.test(src.end.trim()) ? src.end.trim() : DEFAULT_QUIET_HOURS.end,
+    allowUrgent: typeof src.allowUrgent === 'boolean' ? src.allowUrgent : DEFAULT_QUIET_HOURS.allowUrgent,
+  }
+}
+
+export function isInQuietHours(quietHours, now = new Date()) {
+  if (!quietHours || !quietHours.enabled) return false
+  const startMatch = HHMM_RE.exec(quietHours.start || '')
+  const endMatch = HHMM_RE.exec(quietHours.end || '')
+  if (!startMatch || !endMatch) return false
+  const startMin = Number(startMatch[1]) * 60 + Number(startMatch[2])
+  const endMin = Number(endMatch[1]) * 60 + Number(endMatch[2])
+  if (startMin === endMin) return false
+  const curMin = now.getHours() * 60 + now.getMinutes()
+  if (startMin < endMin) {
+    return curMin >= startMin && curMin < endMin
+  }
+  // Spans midnight (e.g. 23:00 -> 08:00)
+  return curMin >= startMin || curMin < endMin
+}
+
 export function normalizeSettings(raw) {
   const src = raw && typeof raw === 'object' ? raw : {}
   const rawEvents = src.events && typeof src.events === 'object' ? src.events : {}
@@ -163,6 +199,7 @@ export function normalizeSettings(raw) {
         ? src.group.trim().slice(0, 64)
         : DEFAULT_SETTINGS.group,
     sound: typeof src.sound === 'string' ? src.sound.trim().slice(0, 64) : '',
+    quietHours: normalizeQuietHours(src.quietHours),
   }
 }
 
@@ -220,6 +257,12 @@ export function saveSettingsPatch(patch, dataDir) {
         next.events[key] = patch.events[key]
       }
     }
+  }
+  if (patch.quietHours && typeof patch.quietHours === 'object') {
+    next.quietHours = normalizeQuietHours({
+      ...current.quietHours,
+      ...patch.quietHours,
+    })
   }
   if (patch.barkUrl !== undefined) {
     if (patch.barkUrl === '') {
@@ -279,6 +322,7 @@ export function toPublicSnapshot(settings, dataDir) {
       maxBodyChars: settings.maxBodyChars,
       group: settings.group,
       sound: settings.sound,
+      quietHours: { ...settings.quietHours },
     },
     eventMeta: EVENT_META,
     lastStatus: loadLastStatus(dataDir),

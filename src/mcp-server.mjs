@@ -7,6 +7,12 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod'
 import { BarkSendError, buildTestPayload, sendBark } from './bark-client.mjs'
 import {
+  appendHistoryEntry,
+  buildDashboardStats,
+  clearHistory,
+  loadHistory,
+} from './history.mjs'
+import {
   loadSettings,
   recordPushStatus,
   resolveDataDir,
@@ -35,10 +41,18 @@ function loadUiHtml() {
   return fs.readFileSync(htmlPath, 'utf8')
 }
 
+function getFullState({ range = 'today', status = 'all' } = {}) {
+  const settings = loadSettings(DATA_DIR)
+  const snapshot = toPublicSnapshot(settings, DATA_DIR)
+  const history = loadHistory(DATA_DIR)
+  const dashboard = buildDashboardStats(history, { range, status })
+  return { ...snapshot, dashboard }
+}
+
 const server = new McpServer(
   {
     name: 'agy-bark',
-    version: '0.1.0',
+    version: '0.2.0',
   },
   {
     capabilities: {
@@ -52,7 +66,7 @@ server.registerResource(
   'bark-settings-ui',
   APP_URI,
   {
-    description: 'Antigravity Bark 通知设置面板',
+    description: 'Antigravity 通知中心（推送热力图、健康时间线、历史记录与 Bark 渠道配置）',
     mimeType: APP_MIME,
     _meta: {
       ui: {
@@ -79,8 +93,8 @@ server.registerResource(
 server.registerTool(
   'open_bark_settings',
   {
-    title: 'Bark 通知',
-    description: '打开 Bark 推送通知设置面板，配置推送地址、通知事件开关、正文格式并发送测试推送。',
+    title: '通知中心',
+    description: '打开 Antigravity 通知中心，查看推送热力图、送达统计、推送历史，并配置 Bark 推送渠道与事件规则。',
     inputSchema: {},
     _meta: {
       ui: {
@@ -88,22 +102,22 @@ server.registerTool(
       },
       'com.google.antigravity/ui': {
         entrypoints: [
-          { type: 'aux_pane', title: 'Bark 通知' },
-          { type: 'global', title: 'Bark 通知' },
+          { type: 'aux_pane', title: '通知中心' },
+          { type: 'global', title: '通知中心' },
         ],
       },
     },
   },
   async () => {
-    const settings = loadSettings(DATA_DIR)
-    const snapshot = toPublicSnapshot(settings, DATA_DIR)
-    const statusText = snapshot.urlConfigured
-      ? `Bark 通知已${snapshot.settings.enabled ? '启用' : '暂停'}（地址已配置：${snapshot.urlMasked}）。已在面板中展示详细配置。`
-      : '尚未配置 Bark 推送地址，请在打开的设置面板中填入你的 Bark 地址并测试推送。'
+    const full = getFullState({ range: 'today', status: 'all' })
+    const { total, successCount, failCount } = full.dashboard.kpi
+    const statusText = full.urlConfigured
+      ? `通知中心已打开（Bark 已${full.settings.enabled ? '启用' : '暂停'}，今日推送 ${total} 次：${successCount} 成功 / ${failCount} 失败）。`
+      : '通知中心已打开，尚未配置 Bark 推送地址，请在「设置」标签中填入地址并测试推送。'
 
     return {
       content: [{ type: 'text', text: statusText }],
-      structuredContent: snapshot,
+      structuredContent: full,
     }
   },
 )
@@ -128,39 +142,61 @@ server.registerTool(
     if (!settings.barkUrl) {
       return {
         isError: true,
-        content: [{ type: 'text', text: '尚未配置 Bark 推送地址，请先调用 open_bark_settings 打开设置面板完成配置。' }],
+        content: [{ type: 'text', text: '尚未配置 Bark 推送地址，请先调用 open_bark_settings 打开通知中心完成配置。' }],
       }
     }
 
     const finalTitle = (title && title.trim()) || 'Antigravity'
     const finalGroup = (group && group.trim()) || settings.group
+    const finalLevel = level || 'active'
+    const startedAt = Date.now()
     try {
       await sendBark(settings.barkUrl, {
         title: finalTitle,
         body,
         group: finalGroup,
-        level: level || 'active',
+        level: finalLevel,
         sound: settings.sound || undefined,
       })
+      const latencyMs = Date.now() - startedAt
       recordPushStatus(
+        { ok: true, event: 'manual', title: finalTitle, message: `手动推送成功 (${latencyMs}ms)` },
+        DATA_DIR,
+      )
+      appendHistoryEntry(
         {
           ok: true,
           event: 'manual',
+          workspace: finalTitle,
           title: finalTitle,
+          body,
+          level: finalLevel,
+          group: finalGroup,
+          latencyMs,
           message: '手动推送成功',
         },
         DATA_DIR,
       )
       return {
-        content: [{ type: 'text', text: `已发送 Bark 通知「${finalTitle}」。` }],
+        content: [{ type: 'text', text: `已发送 Bark 通知「${finalTitle}」（${latencyMs}ms）。` }],
       }
     } catch (error) {
+      const latencyMs = Date.now() - startedAt
       const message = error instanceof BarkSendError ? error.message : '推送失败'
       recordPushStatus(
+        { ok: false, event: 'manual', title: finalTitle, message },
+        DATA_DIR,
+      )
+      appendHistoryEntry(
         {
           ok: false,
           event: 'manual',
+          workspace: finalTitle,
           title: finalTitle,
+          body,
+          level: finalLevel,
+          group: finalGroup,
+          latencyMs,
           message,
         },
         DATA_DIR,
@@ -184,17 +220,19 @@ const APP_ONLY_META = {
 server.registerTool(
   'bark_get_settings',
   {
-    title: 'Get Bark Settings (App Only)',
-    description: 'Read sanitized Bark notification settings for the UI.',
-    inputSchema: {},
+    title: 'Get Notification Center State (App Only)',
+    description: 'Read sanitized settings and dashboard analytics for the UI.',
+    inputSchema: {
+      range: z.enum(['today', '7d', 'all']).optional(),
+      status: z.enum(['all', 'ok', 'fail']).optional(),
+    },
     _meta: APP_ONLY_META,
   },
-  async () => {
-    const settings = loadSettings(DATA_DIR)
-    const snapshot = toPublicSnapshot(settings, DATA_DIR)
+  async ({ range, status } = {}) => {
+    const full = getFullState({ range: range || 'today', status: status || 'all' })
     return {
       content: [{ type: 'text', text: 'ok' }],
-      structuredContent: snapshot,
+      structuredContent: full,
     }
   },
 )
@@ -222,16 +260,26 @@ server.registerTool(
       maxBodyChars: z.number().optional(),
       group: z.string().optional(),
       sound: z.string().optional(),
+      quietHours: z
+        .object({
+          enabled: z.boolean().optional(),
+          start: z.string().optional(),
+          end: z.string().optional(),
+          allowUrgent: z.boolean().optional(),
+        })
+        .optional(),
+      range: z.enum(['today', '7d', 'all']).optional(),
+      status: z.enum(['all', 'ok', 'fail']).optional(),
     },
     _meta: APP_ONLY_META,
   },
-  async (patch) => {
+  async ({ range, status, ...patch }) => {
     try {
-      const updated = saveSettingsPatch(patch, DATA_DIR)
-      const snapshot = toPublicSnapshot(updated, DATA_DIR)
+      saveSettingsPatch(patch, DATA_DIR)
+      const full = getFullState({ range: range || 'today', status: status || 'all' })
       return {
         content: [{ type: 'text', text: '已保存' }],
-        structuredContent: { ok: true, snapshot },
+        structuredContent: { ok: true, snapshot: full },
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : '保存设置失败'
@@ -249,15 +297,18 @@ server.registerTool(
   {
     title: 'Clear Bark URL (App Only)',
     description: 'Clear the saved Bark endpoint URL.',
-    inputSchema: {},
+    inputSchema: {
+      range: z.enum(['today', '7d', 'all']).optional(),
+      status: z.enum(['all', 'ok', 'fail']).optional(),
+    },
     _meta: APP_ONLY_META,
   },
-  async () => {
-    const updated = saveSettingsPatch({ barkUrl: '' }, DATA_DIR)
-    const snapshot = toPublicSnapshot(updated, DATA_DIR)
+  async ({ range, status } = {}) => {
+    saveSettingsPatch({ barkUrl: '' }, DATA_DIR)
+    const full = getFullState({ range: range || 'today', status: status || 'all' })
     return {
       content: [{ type: 'text', text: '已清除推送地址' }],
-      structuredContent: { ok: true, snapshot },
+      structuredContent: { ok: true, snapshot: full },
     }
   },
 )
@@ -265,47 +316,107 @@ server.registerTool(
 server.registerTool(
   'bark_test_push',
   {
-    title: 'Send Test Bark Push (App Only)',
-    description: 'Send a test notification to the configured Bark endpoint.',
-    inputSchema: {},
+    title: 'Send Test or Quick Bark Push (App Only)',
+    description: 'Send a test or quick custom notification to the configured Bark endpoint.',
+    inputSchema: {
+      title: z.string().max(120).optional(),
+      body: z.string().max(4000).optional(),
+      level: z.enum(['active', 'timeSensitive', 'passive']).optional(),
+      range: z.enum(['today', '7d', 'all']).optional(),
+      status: z.enum(['all', 'ok', 'fail']).optional(),
+    },
     _meta: APP_ONLY_META,
   },
-  async () => {
+  async ({ title, body, level, range, status } = {}) => {
     const settings = loadSettings(DATA_DIR)
+    const basePayload = buildTestPayload(settings)
+    const isCustom = Boolean((title && title.trim()) || (body && body.trim()))
+    const payload = {
+      ...basePayload,
+      title: (title && title.trim()) || basePayload.title,
+      body: (body && body.trim()) || basePayload.body,
+      level: level || basePayload.level,
+    }
+    const eventType = isCustom ? 'manual' : 'test'
+    const startedAt = Date.now()
     try {
-      const payload = buildTestPayload(settings)
       await sendBark(settings.barkUrl, payload)
+      const latencyMs = Date.now() - startedAt
       recordPushStatus(
+        { ok: true, event: eventType, title: payload.title, message: `推送已送达 (${latencyMs}ms)` },
+        DATA_DIR,
+      )
+      appendHistoryEntry(
         {
           ok: true,
-          event: 'test',
+          event: eventType,
+          workspace: payload.title,
           title: payload.title,
-          message: '测试推送已送达 Bark 服务器',
+          body: payload.body,
+          level: payload.level,
+          group: payload.group,
+          latencyMs,
+          message: isCustom ? '快速推送成功' : '测试推送已送达',
         },
         DATA_DIR,
       )
-      const snapshot = toPublicSnapshot(settings, DATA_DIR)
+      const full = getFullState({ range: range || 'today', status: status || 'all' })
       return {
-        content: [{ type: 'text', text: '测试推送成功' }],
-        structuredContent: { ok: true, message: '测试推送已发送，请查看手机通知', snapshot },
+        content: [{ type: 'text', text: '推送成功' }],
+        structuredContent: {
+          ok: true,
+          message: `推送已发送（${latencyMs}ms），请查看手机通知`,
+          snapshot: full,
+        },
       }
     } catch (error) {
-      const message = error instanceof BarkSendError ? error.message : '测试推送失败'
+      const latencyMs = Date.now() - startedAt
+      const message = error instanceof BarkSendError ? error.message : '推送失败'
       recordPushStatus(
+        { ok: false, event: eventType, title: payload.title, message },
+        DATA_DIR,
+      )
+      appendHistoryEntry(
         {
           ok: false,
-          event: 'test',
-          title: 'Antigravity',
+          event: eventType,
+          workspace: payload.title,
+          title: payload.title,
+          body: payload.body,
+          level: payload.level,
+          group: payload.group,
+          latencyMs,
           message,
         },
         DATA_DIR,
       )
-      const snapshot = toPublicSnapshot(settings, DATA_DIR)
+      const full = getFullState({ range: range || 'today', status: status || 'all' })
       return {
         isError: true,
         content: [{ type: 'text', text: message }],
-        structuredContent: { ok: false, error: message, snapshot },
+        structuredContent: { ok: false, error: message, snapshot: full },
       }
+    }
+  },
+)
+
+server.registerTool(
+  'bark_clear_history',
+  {
+    title: 'Clear Notification History (App Only)',
+    description: 'Clear all recorded push notification history.',
+    inputSchema: {
+      range: z.enum(['today', '7d', 'all']).optional(),
+      status: z.enum(['all', 'ok', 'fail']).optional(),
+    },
+    _meta: APP_ONLY_META,
+  },
+  async ({ range, status } = {}) => {
+    clearHistory(DATA_DIR)
+    const full = getFullState({ range: range || 'today', status: status || 'all' })
+    return {
+      content: [{ type: 'text', text: '已清空推送历史' }],
+      structuredContent: { ok: true, snapshot: full },
     }
   },
 )

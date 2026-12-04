@@ -14,7 +14,9 @@ import {
   intentOfHookPayload,
   workspaceTitleOf,
 } from '../src/hook-logic.mjs'
+import { appendHistoryEntry, buildDashboardStats, clearHistory, loadHistory } from '../src/history.mjs'
 import {
+  isInQuietHours,
   loadSettings,
   maskBarkUrl,
   sanitizeBarkUrl,
@@ -267,6 +269,57 @@ test('hook-entry.mjs smoke test outputs valid JSON contract and never blocks', (
     assert.equal(preRes.status, 0)
     assert.deepEqual(JSON.parse(preRes.stdout.trim()), hookPassThroughOutput('PreToolUse'))
     assert.ok(dedupKeyOfHookPayload({ conversationId: 'c1', hookEventName: 'Stop' }, { flag: 'completed' }))
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('isInQuietHours handles overnight and daytime windows', () => {
+  const overnight = { enabled: true, start: '23:00', end: '08:00', allowUrgent: true }
+  assert.equal(isInQuietHours(overnight, new Date(2026, 11, 4, 23, 30)), true)
+  assert.equal(isInQuietHours(overnight, new Date(2026, 11, 4, 7, 59)), true)
+  assert.equal(isInQuietHours(overnight, new Date(2026, 11, 4, 12, 0)), false)
+
+  const daytime = { enabled: true, start: '12:00', end: '14:00', allowUrgent: false }
+  assert.equal(isInQuietHours(daytime, new Date(2026, 11, 4, 13, 0)), true)
+  assert.equal(isInQuietHours(daytime, new Date(2026, 11, 4, 15, 0)), false)
+
+  assert.equal(isInQuietHours({ enabled: false, start: '00:00', end: '23:59' }, new Date(2026, 11, 4, 12, 0)), false)
+})
+
+test('history persistence and dashboard analytics compute KPIs, heatmaps, and distributions', () => {
+  const dir = makeTempDir()
+  try {
+    const now = Date.now()
+    appendHistoryEntry(
+      { ok: true, event: 'completed', workspace: 'agy-bark', title: 'agy-bark', body: 'done', latencyMs: 120, timestamp: new Date(now - 60000).toISOString() },
+      dir,
+    )
+    appendHistoryEntry(
+      { ok: false, event: 'error', workspace: 'it-monitor', title: 'it-monitor', body: 'boom', latencyMs: 300, timestamp: new Date(now - 30000).toISOString() },
+      dir,
+    )
+    appendHistoryEntry(
+      { ok: true, event: 'completed', workspace: 'agy-bark', title: 'agy-bark', body: 'ok', latencyMs: 80, timestamp: new Date(now - 10000).toISOString() },
+      dir,
+    )
+
+    const all = loadHistory(dir)
+    assert.equal(all.length, 3)
+
+    const stats = buildDashboardStats(all, { range: 'today', status: 'all', now })
+    assert.equal(stats.kpi.total, 3)
+    assert.equal(stats.kpi.successCount, 2)
+    assert.equal(stats.kpi.failCount, 1)
+    assert.equal(stats.kpi.streak, 1)
+    assert.equal(stats.kpi.avgLatencyMs, 167)
+    assert.equal(stats.heatmap.all.length, 48)
+    assert.equal(stats.eventTimelines.length, 2)
+    assert.equal(stats.workspaceDistribution[0].key, 'agy-bark')
+    assert.equal(stats.workspaceDistribution[0].count, 2)
+
+    clearHistory(dir)
+    assert.equal(loadHistory(dir).length, 0)
   } finally {
     fs.rmSync(dir, { recursive: true, force: true })
   }

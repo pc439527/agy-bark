@@ -3,26 +3,27 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Bark 通知</title>
+  <title>通知中心</title>
   <style>
     :root {
-      color-scheme: light dark;
-      --bg-1: var(--color-background-primary, #ffffff);
-      --bg-2: var(--color-background-secondary, #f5f6f8);
-      --bg-3: var(--color-background-tertiary, #eceef2);
-      --text-1: var(--color-text-primary, #1a1c1e);
-      --text-2: var(--color-text-secondary, #5c6370);
-      --text-3: var(--color-text-tertiary, #8a919e);
-      --border: var(--color-border-primary, #dcdfe6);
-      --accent: var(--color-ring-primary, #2563eb);
-      --ok-bg: var(--color-background-success, rgba(22, 163, 74, 0.12));
-      --ok-fg: var(--color-text-success, #15803d);
-      --warn-bg: var(--color-background-warning, rgba(217, 119, 6, 0.14));
-      --warn-fg: var(--color-text-warning, #b45309);
-      --err-bg: var(--color-background-danger, rgba(220, 38, 38, 0.12));
-      --err-fg: var(--color-text-danger, #b91c1c);
-      --info-bg: var(--color-background-info, rgba(37, 99, 235, 0.12));
-      --info-fg: var(--color-text-info, #1d4ed8);
+      color-scheme: dark light;
+      --bg-page: var(--color-background-primary, #0e1015);
+      --bg-card: var(--color-background-secondary, #14171f);
+      --bg-elev: var(--color-background-tertiary, #1c202b);
+      --border: var(--color-border-primary, rgba(255, 255, 255, 0.08));
+      --border-strong: var(--color-border-secondary, rgba(255, 255, 255, 0.14));
+      --text-1: var(--color-text-primary, #f3f4f6);
+      --text-2: var(--color-text-secondary, #9ca3af);
+      --text-3: var(--color-text-tertiary, #6b7280);
+      --accent: #4c8dff;
+      --accent-soft: rgba(76, 141, 255, 0.16);
+      --ok: #34d399;
+      --ok-bg: rgba(52, 211, 153, 0.14);
+      --warn: #f59e0b;
+      --warn-bg: rgba(245, 158, 11, 0.14);
+      --err: #f87171;
+      --err-bg: rgba(248, 113, 113, 0.14);
+      --cell-empty: rgba(148, 163, 184, 0.11);
       --font: var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
     }
 
@@ -30,83 +31,584 @@
 
     body {
       margin: 0;
-      padding: 16px;
-      background: var(--bg-1);
+      padding: 20px 24px 32px;
+      background: var(--bg-page);
       color: var(--text-1);
       font-family: var(--font);
       font-size: 13px;
       line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
     }
 
-    .container {
-      max-width: 680px;
+    .app-shell {
+      max-width: 960px;
       margin: 0 auto;
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      gap: 16px;
     }
 
     .hidden { display: none !important; }
 
-    .header {
+    /* Top Header Bar */
+    .topbar {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      padding-bottom: 10px;
-      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
     }
 
-    .header-title {
+    .brand {
       display: flex;
       align-items: center;
-      gap: 8px;
-      font-size: 16px;
-      font-weight: 600;
-      margin: 0;
-    }
-
-    .header-sub {
-      font-size: 12px;
-      color: var(--text-2);
-      margin: 2px 0 0;
-    }
-
-    .card {
-      background: var(--bg-2);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 14px;
-      display: flex;
-      flex-direction: column;
       gap: 10px;
     }
 
-    .card-header {
+    .brand-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-2);
+    }
+
+    .brand-title {
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      margin: 0;
+    }
+
+    .nav-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .tab-bar {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 3px;
+      border-radius: 10px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+    }
+
+    .tab-btn {
+      padding: 5px 12px;
+      border: none;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--text-2);
+      font: inherit;
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .tab-btn:hover {
+      color: var(--text-1);
+    }
+
+    .tab-btn.active {
+      background: var(--bg-elev);
+      color: var(--text-1);
+    }
+
+    .icon-btn {
+      width: 30px;
+      height: 30px;
+      padding: 0;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-2);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .icon-btn:hover {
+      color: var(--text-1);
+      border-color: var(--border-strong);
+    }
+
+    /* Filter Bar */
+    .filter-bar {
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .filter-left {
+      display: flex;
+      align-items: center;
       gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .select-pill {
+      padding: 5px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-1);
+      font: inherit;
+      font-size: 12px;
+      cursor: pointer;
+      outline: none;
+    }
+
+    .time-range-label {
+      font-size: 12px;
+      color: var(--text-3);
+      margin-left: 4px;
+    }
+
+    /* Cards & Grids */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
     }
 
     .card-title {
       font-size: 13px;
-      font-weight: 600;
+      font-weight: 500;
+      color: var(--text-2);
       margin: 0;
+    }
+
+    .card-title-strong {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text-1);
+      margin: 0;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    @media (max-width: 660px) {
+      .kpi-grid { grid-template-columns: 1fr; }
+      body { padding: 14px; }
+    }
+
+    .kpi-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 15px 16px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .kpi-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .kpi-label {
+      font-size: 12px;
+      color: var(--text-2);
+    }
+
+    .kpi-badge-icon {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      background: var(--bg-elev);
+      color: var(--accent);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+    }
+
+    .kpi-value {
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+    }
+
+    .kpi-meta {
+      font-size: 11.5px;
+      color: var(--text-2);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .dot-ok { color: var(--ok); }
+    .dot-err { color: var(--err); }
+    .dot-warn { color: var(--warn); }
+
+    .sparkline-wrap {
+      margin-top: 4px;
+      height: 28px;
+      width: 100%;
+    }
+
+    /* Segmented toggle */
+    .seg {
+      display: inline-flex;
+      padding: 2px;
+      border-radius: 8px;
+      background: var(--bg-page);
+      border: 1px solid var(--border);
+    }
+
+    .seg button {
+      padding: 3px 10px;
+      border: none;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--text-2);
+      font: inherit;
+      font-size: 11.5px;
+      cursor: pointer;
+    }
+
+    .seg button.active {
+      background: var(--bg-elev);
+      color: var(--text-1);
+    }
+
+    /* Heatmap */
+    .heatmap-grid {
+      display: grid;
+      grid-template-columns: repeat(48, minmax(0, 1fr));
+      gap: 3px;
+    }
+
+    .heat-cell {
+      aspect-ratio: 1 / 1;
+      border-radius: 2.5px;
+      background: var(--cell-empty);
+    }
+
+    .heat-axis {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-3);
+      margin-top: 2px;
+    }
+
+    /* Health Timeline */
+    .timeline-rows {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .timeline-row {
+      display: grid;
+      grid-template-columns: 110px 1fr 44px;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .timeline-name {
+      font-size: 12px;
+      color: var(--text-2);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .timeline-bars {
+      display: grid;
+      grid-template-columns: repeat(28, minmax(0, 1fr));
+      gap: 3px;
+    }
+
+    .tl-slot {
+      height: 14px;
+      border-radius: 3px;
+      background: var(--cell-empty);
+    }
+    .tl-ok { background: #4ade80; }
+    .tl-fail { background: #f87171; }
+    .tl-mixed { background: #fbbf24; }
+
+    .timeline-rate {
+      font-size: 12px;
+      text-align: right;
+      color: var(--text-2);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Donut Charts */
+    .donut-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    @media (max-width: 660px) {
+      .donut-grid { grid-template-columns: 1fr; }
+    }
+
+    .donut-body {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+
+    .donut-svg-wrap {
+      position: relative;
+      width: 112px;
+      height: 112px;
+      flex-shrink: 0;
+    }
+
+    .donut-center {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+
+    .donut-center-val {
+      font-size: 18px;
+      font-weight: 700;
+      line-height: 1.1;
+    }
+
+    .donut-center-sub {
+      font-size: 10.5px;
+      color: var(--text-3);
+    }
+
+    .legend-list {
+      flex: 1;
+      min-width: 150px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+    }
+
+    .legend-left {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+
+    .legend-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .legend-name {
+      color: var(--text-1);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .legend-right {
+      color: var(--text-2);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    /* Buttons & Inputs */
+    .btn {
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-elev);
+      color: var(--text-1);
+      font: inherit;
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .btn:hover:not(:disabled) {
+      border-color: var(--accent);
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      opacity: 0.9;
+    }
+
+    .btn-sm {
+      padding: 4px 9px;
+      font-size: 11.5px;
+      border-radius: 6px;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    input[type="text"],
+    input[type="password"],
+    input[type="number"],
+    input[type="time"],
+    textarea,
+    select.field-input {
+      flex: 1;
+      min-width: 160px;
+      padding: 7px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-page);
+      color: var(--text-1);
+      font: inherit;
+      font-size: 12.5px;
+      outline: none;
+    }
+
+    input:focus, textarea:focus, select.field-input:focus {
+      border-color: var(--accent);
     }
 
     .pill {
       display: inline-flex;
       align-items: center;
+      gap: 4px;
       padding: 2px 8px;
       border-radius: 999px;
       font-size: 11px;
       font-weight: 500;
     }
-    .pill-on { background: var(--ok-bg); color: var(--ok-fg); }
-    .pill-off { background: var(--bg-3); color: var(--text-2); }
-    .pill-warn { background: var(--warn-bg); color: var(--warn-fg); }
+    .pill-ok { background: var(--ok-bg); color: var(--ok); }
+    .pill-err { background: var(--err-bg); color: var(--err); }
+    .pill-warn { background: var(--warn-bg); color: var(--warn); }
+    .pill-muted { background: var(--bg-elev); color: var(--text-2); }
+    .pill-info { background: var(--accent-soft); color: var(--accent); }
 
+    .feedback {
+      padding: 8px 11px;
+      border-radius: 8px;
+      font-size: 12px;
+    }
+    .feedback-success { background: var(--ok-bg); color: var(--ok); }
+    .feedback-error { background: var(--err-bg); color: var(--err); }
+    .feedback-info { background: var(--accent-soft); color: var(--accent); }
+
+    /* History Table */
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .history-item {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 11px 12px;
+      border-radius: 10px;
+      background: var(--bg-page);
+      border: 1px solid var(--border);
+    }
+
+    .history-main {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .history-top {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+
+    .history-title {
+      font-weight: 600;
+      color: var(--text-1);
+    }
+
+    .history-body {
+      font-size: 12px;
+      color: var(--text-2);
+      white-space: pre-wrap;
+      word-break: break-word;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .history-meta {
+      font-size: 11px;
+      color: var(--text-3);
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    /* Switches & Rules */
     .switch-row {
       display: flex;
       align-items: center;
@@ -115,117 +617,29 @@
       cursor: pointer;
     }
 
-    .switch-row input[type="checkbox"] {
+    .switch-row input[type="checkbox"],
+    .event-row input[type="checkbox"] {
       width: 16px;
       height: 16px;
       accent-color: var(--accent);
       cursor: pointer;
     }
 
-    .input-row {
-      display: flex;
+    .events-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
       gap: 8px;
-      flex-wrap: wrap;
-    }
-
-    input[type="text"],
-    input[type="password"],
-    input[type="number"],
-    select {
-      flex: 1;
-      min-width: 180px;
-      padding: 7px 10px;
-      border-radius: 6px;
-      border: 1px solid var(--border);
-      background: var(--bg-1);
-      color: var(--text-1);
-      font: inherit;
-      outline: none;
-    }
-
-    input:focus, select:focus {
-      border-color: var(--accent);
-    }
-
-    button {
-      padding: 7px 12px;
-      border-radius: 6px;
-      border: 1px solid var(--border);
-      background: var(--bg-1);
-      color: var(--text-1);
-      font: inherit;
-      font-weight: 500;
-      cursor: pointer;
-      white-space: nowrap;
-    }
-
-    button:hover:not(:disabled) {
-      background: var(--bg-3);
-    }
-
-    button:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
-    }
-
-    button.primary {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: #ffffff;
-    }
-
-    button.primary:hover:not(:disabled) {
-      opacity: 0.9;
-      background: var(--accent);
-    }
-
-    .hint {
-      font-size: 12px;
-      color: var(--text-2);
-      margin: 0;
-    }
-
-    .muted {
-      color: var(--text-3);
-      font-size: 12px;
-    }
-
-    .feedback {
-      padding: 7px 10px;
-      border-radius: 6px;
-      font-size: 12px;
-    }
-    .feedback-success { background: var(--ok-bg); color: var(--ok-fg); }
-    .feedback-error { background: var(--err-bg); color: var(--err-fg); }
-    .feedback-info { background: var(--info-bg); color: var(--info-fg); }
-
-    .events-list {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
     }
 
     .event-row {
       display: flex;
       align-items: flex-start;
       gap: 10px;
-      padding: 8px 10px;
-      border-radius: 8px;
-      background: var(--bg-1);
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--bg-page);
       border: 1px solid var(--border);
       cursor: pointer;
-    }
-
-    .event-row input[type="checkbox"] {
-      margin-top: 2px;
-      width: 15px;
-      height: 15px;
-      accent-color: var(--accent);
-    }
-
-    .event-text {
-      flex: 1;
-      min-width: 0;
     }
 
     .event-title {
@@ -233,6 +647,7 @@
       align-items: center;
       gap: 6px;
       font-weight: 500;
+      font-size: 12.5px;
     }
 
     .event-desc {
@@ -241,19 +656,9 @@
       margin-top: 2px;
     }
 
-    .level-badge {
-      font-size: 10px;
-      padding: 1px 6px;
-      border-radius: 999px;
-      font-weight: 500;
-    }
-    .badge-active { background: var(--info-bg); color: var(--info-fg); }
-    .badge-urgent { background: var(--warn-bg); color: var(--warn-fg); }
-    .badge-passive { background: var(--bg-3); color: var(--text-2); }
-
-    .grid-2 {
+    .grid-3 {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
       gap: 10px;
     }
 
@@ -264,137 +669,302 @@
     }
 
     .field label {
-      font-size: 12px;
+      font-size: 11.5px;
       color: var(--text-2);
     }
 
-    .status-box {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      padding: 8px 10px;
-      border-radius: 8px;
-      background: var(--bg-1);
-      border: 1px solid var(--border);
+    .hint {
+      font-size: 12px;
+      color: var(--text-2);
+      margin: 0;
     }
 
-    .status-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      flex-shrink: 0;
+    .empty-state {
+      padding: 20px 12px;
+      text-align: center;
+      color: var(--text-3);
+      font-size: 12.5px;
     }
-    .dot-ok { background: var(--ok-fg); }
-    .dot-err { background: var(--err-fg); }
-
-    .status-main { font-weight: 500; font-size: 12.5px; }
-    .status-sub { font-size: 11.5px; color: var(--text-2); }
 
     .footer {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-size: 12px;
-      color: var(--text-2);
+      font-size: 11.5px;
+      color: var(--text-3);
       padding-top: 4px;
     }
 
     .footer a {
-      color: var(--accent);
+      color: var(--text-2);
       text-decoration: none;
     }
-    .footer a:hover { text-decoration: underline; }
+    .footer a:hover { color: var(--text-1); text-decoration: underline; }
   </style>
 </head>
 <body>
-  <div class="container">
-    <div id="loading-view" class="hint">正在加载 Bark 通知设置…</div>
+  <div class="app-shell">
+    <div id="loading-view" class="empty-state">正在加载通知中心…</div>
 
-    <div id="main-view" class="hidden" style="display:flex;flex-direction:column;gap:14px;">
-      <div class="header">
-        <div>
-          <h1 class="header-title">🔔 Bark 通知</h1>
-          <p class="header-sub">通过 Bark 将 Antigravity 任务状态实时推送到 iPhone</p>
+    <div id="main-view" class="hidden" style="display:flex;flex-direction:column;gap:16px;">
+      <!-- Topbar -->
+      <div class="topbar">
+        <div class="brand">
+          <span class="brand-icon" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/>
+              <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>
+            </svg>
+          </span>
+          <h1 class="brand-title">通知中心</h1>
         </div>
-        <span id="master-status-pill" class="pill pill-on">已启用</span>
-      </div>
 
-      <div class="card">
-        <label class="switch-row">
-          <div>
-            <div class="card-title">启用 Bark 推送通知</div>
-            <div class="hint">关闭后将暂停所有自动生命周期推送（仍可手动测试）</div>
+        <div class="nav-right">
+          <div class="tab-bar" role="tablist">
+            <button class="tab-btn active" data-tab="overview" type="button">概览</button>
+            <button class="tab-btn" data-tab="history" type="button">推送历史</button>
+            <button class="tab-btn" data-tab="rules" type="button">事件规则</button>
+            <button class="tab-btn" data-tab="settings" type="button">设置</button>
           </div>
-          <input id="master-enabled" type="checkbox" />
-        </label>
+          <button id="btn-refresh" class="icon-btn" title="刷新数据" type="button">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
+              <polyline points="21 3 21 9 15 9"/>
+            </svg>
+          </button>
+        </div>
       </div>
 
-      <div class="card">
-        <div class="card-header">
-          <h2 class="card-title">Bark 推送地址</h2>
-          <span id="url-config-badge" class="pill pill-warn">未配置</span>
-        </div>
-        <div class="input-row">
-          <input id="bark-url-input" type="password" autocomplete="off" spellcheck="false" />
-          <button id="btn-save-url" class="primary" type="button">保存地址</button>
-          <button id="btn-test-push" type="button">测试推送</button>
-          <button id="btn-clear-url" type="button">清除</button>
-        </div>
-        <p class="hint">
-          在 iPhone 安装 Bark 后复制基础地址（如 <code>https://api.day.app/你的key</code>），也支持直接粘贴 <code>curl</code> 示例。地址仅保存在本机 <code>0600</code> 配置文件中，永不回传前端或暴露给模型。
-        </p>
-        <div id="url-feedback" class="feedback hidden" role="status"></div>
-      </div>
-
-      <div class="card">
-        <div class="card-header">
-          <h2 class="card-title">通知事件（7 项）</h2>
-          <span class="muted">按事件自动匹配 Bark 优先级</span>
-        </div>
-        <div id="events-list" class="events-list"></div>
-        <p class="hint">
-          注：Antigravity 当前 Hooks 机制暂未暴露独立的权限授权弹窗事件，其余回合结束、报错、提问及计划待确认均可原生触发。
-        </p>
-      </div>
-
-      <div class="card">
-        <div class="card-header">
-          <h2 class="card-title">通知内容与样式</h2>
-        </div>
-        <label class="switch-row">
-          <span>回合结束时附带 AI 最后一段回复</span>
-          <input id="include-assistant-text" type="checkbox" />
-        </label>
-        <div class="grid-2">
-          <div class="field">
-            <label for="max-body-chars">正文最大字数（1–4000）</label>
-            <input id="max-body-chars" type="number" min="1" max="4000" />
+      <!-- TAB 1: OVERVIEW -->
+      <div id="tab-overview" style="display:flex;flex-direction:column;gap:14px;">
+        <div class="filter-bar">
+          <div class="filter-left">
+            <select id="filter-range" class="select-pill">
+              <option value="today">今天</option>
+              <option value="7d">近 7 天</option>
+              <option value="all">全部时间</option>
+            </select>
+            <select id="filter-status" class="select-pill">
+              <option value="all">全部状态</option>
+              <option value="ok">仅成功</option>
+              <option value="fail">仅失败</option>
+            </select>
+            <span id="time-range-label" class="time-range-label"></span>
           </div>
-          <div class="field">
-            <label for="bark-group">Bark 分组（Group）</label>
-            <input id="bark-group" type="text" maxlength="64" />
-          </div>
-          <div class="field">
-            <label for="bark-sound">提示音（Sound）</label>
-            <select id="bark-sound"></select>
+          <div class="input-row">
+            <button id="btn-quick-test" class="btn btn-sm" type="button">发送测试推送</button>
           </div>
         </div>
-        <div class="input-row">
-          <button id="btn-save-content" class="primary" type="button">保存内容设置</button>
+
+        <div id="overview-feedback" class="feedback hidden" role="status"></div>
+
+        <!-- 3 KPI Cards -->
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-top">
+              <span class="kpi-label">推送次数</span>
+              <span class="kpi-badge-icon">↗</span>
+            </div>
+            <div id="kpi-total" class="kpi-value">0</div>
+            <div id="kpi-total-meta" class="kpi-meta"></div>
+            <div id="spark-total" class="sparkline-wrap"></div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-top">
+              <span class="kpi-label">送达成功率</span>
+              <span class="kpi-badge-icon">◎</span>
+            </div>
+            <div id="kpi-rate" class="kpi-value">100%</div>
+            <div id="kpi-rate-meta" class="kpi-meta"></div>
+            <div id="spark-latency" class="sparkline-wrap"></div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-top">
+              <span class="kpi-label">渠道状态</span>
+              <span class="kpi-badge-icon">⊞</span>
+            </div>
+            <div id="kpi-channel" class="kpi-value" style="font-size:22px;">未配置</div>
+            <div id="kpi-channel-meta" class="kpi-meta"></div>
+            <div id="kpi-channel-extra" class="kpi-meta" style="margin-top:auto;"></div>
+          </div>
         </div>
-        <div id="content-feedback" class="feedback hidden" role="status"></div>
+
+        <!-- Heatmap -->
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title-strong">推送热力图</h2>
+            <div class="seg" id="heat-mode-seg">
+              <button data-mode="all" class="active" type="button">全部</button>
+              <button data-mode="ok" type="button">成功</button>
+              <button data-mode="fail" type="button">失败</button>
+            </div>
+          </div>
+          <div id="heatmap-grid" class="heatmap-grid"></div>
+          <div id="heat-axis" class="heat-axis"></div>
+        </div>
+
+        <!-- Event Health Timeline -->
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title-strong">事件健康时间线</h2>
+            <span id="timeline-summary" class="hint"></span>
+          </div>
+          <div id="timeline-rows" class="timeline-rows"></div>
+        </div>
+
+        <!-- Bottom Donuts -->
+        <div class="donut-grid">
+          <div class="card">
+            <h2 class="card-title-strong">事件分布</h2>
+            <div id="donut-events" class="donut-body"></div>
+          </div>
+          <div class="card">
+            <h2 class="card-title-strong">项目分布</h2>
+            <div id="donut-workspaces" class="donut-body"></div>
+          </div>
+        </div>
       </div>
 
-      <div class="card">
-        <div class="card-header">
-          <h2 class="card-title">最近一次推送状态</h2>
-          <button id="btn-refresh-status" type="button">刷新</button>
+      <!-- TAB 2: HISTORY -->
+      <div id="tab-history" class="hidden" style="display:flex;flex-direction:column;gap:12px;">
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title-strong">推送历史记录</h2>
+            <div class="input-row">
+              <input id="history-search" type="text" placeholder="搜索项目、标题或正文…" style="min-width:180px;padding:5px 9px;" />
+              <button id="btn-clear-history" class="btn btn-sm" type="button">清空历史</button>
+            </div>
+          </div>
+          <div id="history-feedback" class="feedback hidden" role="status"></div>
+          <div id="history-list" class="history-list"></div>
         </div>
-        <div id="last-status-box" class="status-box"></div>
+      </div>
+
+      <!-- TAB 3: EVENT RULES & QUIET HOURS -->
+      <div id="tab-rules" class="hidden" style="display:flex;flex-direction:column;gap:14px;">
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title-strong">自动触发事件（7 项）</h2>
+            <span class="hint">按事件自动匹配 Bark 优先级</span>
+          </div>
+          <div id="events-list" class="events-grid"></div>
+          <p class="hint">
+            注：Antigravity 当前 Hooks 机制暂未暴露独立的权限授权弹窗事件，其余回合结束、报错、提问及计划待确认均可原生自动触发。
+          </p>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title-strong">勿扰时段</h2>
+            <label class="switch-row" style="gap:8px;">
+              <span class="hint">启用勿扰</span>
+              <input id="quiet-enabled" type="checkbox" />
+            </label>
+          </div>
+          <div class="grid-3">
+            <div class="field">
+              <label for="quiet-start">开始时间</label>
+              <input id="quiet-start" type="time" value="23:00" />
+            </div>
+            <div class="field">
+              <label for="quiet-end">结束时间</label>
+              <input id="quiet-end" type="time" value="08:00" />
+            </div>
+            <div class="field" style="justify-content:flex-end;">
+              <label class="switch-row" style="padding:7px 0;">
+                <span>紧急事件穿透勿扰</span>
+                <input id="quiet-urgent" type="checkbox" />
+              </label>
+            </div>
+          </div>
+          <div class="input-row">
+            <button id="btn-save-quiet" class="btn btn-primary btn-sm" type="button">保存勿扰设置</button>
+          </div>
+          <div id="rules-feedback" class="feedback hidden" role="status"></div>
+        </div>
+      </div>
+
+      <!-- TAB 4: SETTINGS -->
+      <div id="tab-settings" class="hidden" style="display:flex;flex-direction:column;gap:14px;">
+        <div class="card">
+          <label class="switch-row">
+            <div>
+              <div class="card-title-strong">启用通知中心自动推送</div>
+              <div class="hint">关闭后将暂停所有自动生命周期推送（仍可手动发送或测试）</div>
+            </div>
+            <input id="master-enabled" type="checkbox" />
+          </label>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title-strong">Bark 推送渠道</h2>
+            <span id="url-config-badge" class="pill pill-warn">未配置</span>
+          </div>
+          <div class="input-row">
+            <input id="bark-url-input" type="password" autocomplete="off" spellcheck="false" />
+            <button id="btn-save-url" class="btn btn-primary" type="button">保存地址</button>
+            <button id="btn-test-push" class="btn" type="button">测试推送</button>
+            <button id="btn-clear-url" class="btn" type="button">清除</button>
+          </div>
+          <p class="hint">
+            复制 iPhone Bark 基础地址（如 <code>https://api.day.app/你的key</code>），也支持直接粘贴 <code>curl</code> 示例。地址仅保存在本机 <code>0600</code> 配置文件中，永不回传前端或暴露给模型。
+          </p>
+          <div id="url-feedback" class="feedback hidden" role="status"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title-strong">通知内容与样式</h2>
+          </div>
+          <label class="switch-row">
+            <span>回合结束时附带 AI 最后一段回复</span>
+            <input id="include-assistant-text" type="checkbox" />
+          </label>
+          <div class="grid-3">
+            <div class="field">
+              <label for="max-body-chars">正文最大字数（1–4000）</label>
+              <input id="max-body-chars" type="number" min="1" max="4000" />
+            </div>
+            <div class="field">
+              <label for="bark-group">Bark 分组（Group）</label>
+              <input id="bark-group" type="text" maxlength="64" />
+            </div>
+            <div class="field">
+              <label for="bark-sound">提示音（Sound）</label>
+              <select id="bark-sound" class="field-input"></select>
+            </div>
+          </div>
+          <div class="input-row">
+            <button id="btn-save-content" class="btn btn-primary btn-sm" type="button">保存内容设置</button>
+          </div>
+          <div id="content-feedback" class="feedback hidden" role="status"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title-strong">快速发送自定义通知</h2>
+          </div>
+          <div class="input-row">
+            <input id="custom-title" type="text" placeholder="标题（默认 Antigravity）" />
+            <select id="custom-level" class="field-input" style="max-width:160px;">
+              <option value="active">active（常规）</option>
+              <option value="timeSensitive">timeSensitive（时效）</option>
+              <option value="passive">passive（静默）</option>
+            </select>
+          </div>
+          <textarea id="custom-body" rows="2" placeholder="输入你想发送到手机的通知内容…"></textarea>
+          <div class="input-row">
+            <button id="btn-send-custom" class="btn btn-primary btn-sm" type="button">立即发送</button>
+          </div>
+          <div id="custom-feedback" class="feedback hidden" role="status"></div>
+        </div>
       </div>
 
       <div class="footer">
-        <span>agy-bark · Antigravity 原生插件</span>
+        <span>agy-bark · Antigravity 原生通知中心</span>
         <a id="bark-repo-link" href="https://github.com/Finb/Bark">Bark 开源仓库 ↗</a>
       </div>
     </div>
