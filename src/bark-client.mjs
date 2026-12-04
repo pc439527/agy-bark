@@ -33,6 +33,7 @@ export async function sendBark(endpoint, payload, { timeoutMs = 5000, fetchImpl 
     title: payload.title,
     body: payload.body,
   }
+  if (payload.subtitle) bodyPayload.subtitle = payload.subtitle
   if (payload.group) bodyPayload.group = payload.group
   if (payload.level) bodyPayload.level = payload.level
   if (payload.sound) bodyPayload.sound = payload.sound
@@ -65,7 +66,8 @@ export async function sendBark(endpoint, payload, { timeoutMs = 5000, fetchImpl 
 export function buildTestPayload(settings) {
   const payload = {
     title: 'Antigravity',
-    body: '🔔 Bark 通知已连通\n这是一条来自 Antigravity 的测试推送。',
+    subtitle: '🔔 通知中心已连通',
+    body: '推送渠道正常，后续任务完成、提问或异常都会以精炼摘要推送到你的手机。',
     group: settings.group || 'Antigravity',
     level: 'active',
   }

@@ -55,6 +55,7 @@ function renderFeedback() {
     ['rules', 'rules-feedback'],
     ['url', 'url-feedback'],
     ['content', 'content-feedback'],
+    ['ai', 'ai-feedback'],
     ['custom', 'custom-feedback'],
   ]) {
     const node = el(domId)
@@ -463,6 +464,30 @@ function renderSettings() {
     }
   }
   soundSelect.value = settings.sound || ''
+
+  // AI Summary settings
+  const ai = settings.aiSummary || {
+    enabled: false,
+    baseUrl: 'https://api.deepseek.com/v1',
+    model: 'deepseek-chat',
+  }
+  const aiKeyConfigured = Boolean(state.snapshot.aiKeyConfigured)
+  const aiKeyMasked = state.snapshot.aiKeyMasked || ''
+  el('ai-enabled').checked = Boolean(ai.enabled)
+  if (document.activeElement !== el('ai-base-url')) el('ai-base-url').value = ai.baseUrl || ''
+  if (document.activeElement !== el('ai-model')) el('ai-model').value = ai.model || ''
+  el('ai-api-key').placeholder = aiKeyConfigured
+    ? `已配置：${aiKeyMasked}（输入新 Key 可替换）`
+    : 'sk-...（仅存本机 0600，不暴露给模型）'
+  const aiBadge = el('ai-key-badge')
+  if (ai.enabled) {
+    aiBadge.textContent = aiKeyConfigured ? `AI 已启用 · ${aiKeyMasked}` : 'AI 已启用（无 Key）'
+    aiBadge.className = 'pill pill-ok'
+  } else {
+    aiBadge.textContent = '本地净化模式'
+    aiBadge.className = 'pill pill-muted'
+  }
+  el('btn-clear-ai-key').disabled = !aiKeyConfigured || state.busy
 }
 
 function renderTabs() {
@@ -690,6 +715,74 @@ function bindEvents() {
       },
       'content',
     )
+  })
+
+  el('btn-save-ai').addEventListener('click', () => {
+    const baseUrl = el('ai-base-url').value.trim()
+    const model = el('ai-model').value.trim()
+    const apiKeyDraft = el('ai-api-key').value.trim()
+    if (!baseUrl || !model) {
+      setFeedback('ai', 'error', '请填写有效的 Base URL 和模型名称')
+      return
+    }
+    const aiPatch = {
+      enabled: el('ai-enabled').checked,
+      baseUrl,
+      model,
+    }
+    if (apiKeyDraft) {
+      aiPatch.apiKey = apiKeyDraft
+      el('ai-api-key').value = ''
+    }
+    void savePatch({ aiSummary: aiPatch }, 'ai')
+  })
+
+  el('ai-enabled').addEventListener('change', (e) => {
+    void savePatch({ aiSummary: { enabled: e.target.checked } }, 'ai')
+  })
+
+  el('btn-clear-ai-key').addEventListener('click', async () => {
+    state.busy = true
+    render()
+    try {
+      const result = await app.callServerTool({
+        name: 'bark_clear_ai_key',
+        arguments: { range: state.range, status: state.status },
+      })
+      if (result?.structuredContent?.snapshot) {
+        state.snapshot = result.structuredContent.snapshot
+        setFeedback('ai', 'success', '已清除 AI API Key')
+      }
+    } catch (err) {
+      setFeedback('ai', 'error', `清除失败：${err?.message || '未知错误'}`)
+    } finally {
+      state.busy = false
+      render()
+    }
+  })
+
+  el('btn-test-ai').addEventListener('click', async () => {
+    state.busy = true
+    setFeedback('ai', 'info', '正在测试 AI 摘要效果…')
+    render()
+    try {
+      const result = await app.callServerTool({ name: 'bark_test_ai_summary', arguments: {} })
+      const sc = result?.structuredContent
+      if (sc?.usedAi) {
+        setFeedback('ai', 'success', `AI 摘要成功：${sc.text}`)
+      } else {
+        setFeedback(
+          'ai',
+          'error',
+          `AI 调用未生效（${sc?.aiError || '未配置 Key 或网络异常'}），已降级为本地净化：${sc?.text || ''}`,
+        )
+      }
+    } catch (err) {
+      setFeedback('ai', 'error', `测试失败：${err?.message || '未知错误'}`)
+    } finally {
+      state.busy = false
+      render()
+    }
   })
 
   el('btn-send-custom').addEventListener('click', () => {

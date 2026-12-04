@@ -52,8 +52,13 @@ function main() {
               const workspace = workspaceTitleOf(payload)
               const barkPayload = {
                 title: workspace,
+                subtitle: intent.headline,
                 workspace,
                 body: composeBody(intent, settings, assistantText),
+                detail: intent.detail || '',
+                assistantText: intent.includeTranscript ? assistantText.slice(0, 2000) : '',
+                userInput: typeof payload.lastUserInput === 'string' ? payload.lastUserInput.slice(0, 400) : '',
+                eventLabel: meta.label,
                 group: settings.group,
                 level: meta.level,
                 sound: settings.sound || undefined,

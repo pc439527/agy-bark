@@ -1,4 +1,5 @@
 import path from 'node:path'
+import { cleanNotificationText, truncateGracefully } from './formatter.mjs'
 import { EVENT_META } from './settings.mjs'
 
 const STOP_REASON_TO_FLAG = {
@@ -128,19 +129,22 @@ export function dedupKeyOfHookPayload(payload, intent) {
 }
 
 /**
- * Compose the Bark notification body, honoring maxBodyChars.
+ * Compose the Bark notification body (pure text, without repeating the subtitle headline),
+ * cleaning Markdown/file URLs and honoring maxBodyChars.
  */
 export function composeBody(intent, settings, assistantText = '') {
-  const parts = [intent.headline]
+  const parts = []
   if (intent.detail && intent.detail.length > 0) {
-    parts.push(intent.detail)
+    parts.push(cleanNotificationText(intent.detail))
   }
   if (intent.includeTranscript && settings.includeAssistantText && assistantText.trim().length > 0) {
-    parts.push('', assistantText.trim())
+    const cleanedReply = cleanNotificationText(assistantText)
+    if (cleanedReply.length > 0) parts.push(cleanedReply)
   }
-  const body = parts.join('\n')
-  const limit = settings.maxBodyChars || 300
-  return body.length > limit ? `${body.slice(0, limit)}…` : body
+  const combined = parts.filter(Boolean).join('\n')
+  const limit = settings.maxBodyChars || 160
+  if (!combined) return intent.headline
+  return truncateGracefully(combined, limit)
 }
 
 /**

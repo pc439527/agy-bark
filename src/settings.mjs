@@ -2,6 +2,8 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
+import { normalizeAiBaseUrl } from './summarizer.mjs'
+
 export const MIN_BODY_CHARS = 1
 export const MAX_BODY_CHARS = 4000
 
@@ -22,15 +24,24 @@ export const DEFAULT_QUIET_HOURS = {
   allowUrgent: true,
 }
 
+export const DEFAULT_AI_SUMMARY = {
+  enabled: false,
+  baseUrl: 'https://api.deepseek.com/v1',
+  apiKey: '',
+  model: 'deepseek-chat',
+  timeoutMs: 4500,
+}
+
 export const DEFAULT_SETTINGS = {
   enabled: true,
   barkUrl: '',
   events: { ...DEFAULT_EVENTS },
   includeAssistantText: true,
-  maxBodyChars: 300,
+  maxBodyChars: 160,
   group: 'Antigravity',
   sound: '',
   quietHours: { ...DEFAULT_QUIET_HOURS },
+  aiSummary: { ...DEFAULT_AI_SUMMARY },
 }
 
 export const EVENT_META = {
@@ -172,6 +183,40 @@ export function isInQuietHours(quietHours, now = new Date()) {
   return curMin >= startMin || curMin < endMin
 }
 
+export function maskSecret(value) {
+  if (typeof value !== 'string' || value.trim().length === 0) {
+    return { configured: false, masked: '' }
+  }
+  const v = value.trim()
+  return {
+    configured: true,
+    masked: `••••••••${v.slice(-4)}`,
+  }
+}
+
+export function normalizeAiSummary(raw) {
+  const src = raw && typeof raw === 'object' ? raw : {}
+  const baseUrl =
+    typeof src.baseUrl === 'string' && src.baseUrl.trim().length > 0
+      ? normalizeAiBaseUrl(src.baseUrl) || DEFAULT_AI_SUMMARY.baseUrl
+      : DEFAULT_AI_SUMMARY.baseUrl
+  const model =
+    typeof src.model === 'string' && src.model.trim().length > 0
+      ? src.model.trim().slice(0, 80)
+      : DEFAULT_AI_SUMMARY.model
+  const timeoutRaw = Number(src.timeoutMs)
+  const timeoutMs = Number.isFinite(timeoutRaw)
+    ? Math.min(15000, Math.max(1500, Math.round(timeoutRaw)))
+    : DEFAULT_AI_SUMMARY.timeoutMs
+  return {
+    enabled: typeof src.enabled === 'boolean' ? src.enabled : DEFAULT_AI_SUMMARY.enabled,
+    baseUrl,
+    apiKey: typeof src.apiKey === 'string' ? src.apiKey.trim() : '',
+    model,
+    timeoutMs,
+  }
+}
+
 export function normalizeSettings(raw) {
   const src = raw && typeof raw === 'object' ? raw : {}
   const rawEvents = src.events && typeof src.events === 'object' ? src.events : {}
@@ -200,6 +245,7 @@ export function normalizeSettings(raw) {
         : DEFAULT_SETTINGS.group,
     sound: typeof src.sound === 'string' ? src.sound.trim().slice(0, 64) : '',
     quietHours: normalizeQuietHours(src.quietHours),
+    aiSummary: normalizeAiSummary(src.aiSummary),
   }
 }
 
@@ -264,6 +310,27 @@ export function saveSettingsPatch(patch, dataDir) {
       ...patch.quietHours,
     })
   }
+  if (patch.aiSummary && typeof patch.aiSummary === 'object') {
+    const mergedAi = { ...current.aiSummary }
+    if (typeof patch.aiSummary.enabled === 'boolean') mergedAi.enabled = patch.aiSummary.enabled
+    if (typeof patch.aiSummary.baseUrl === 'string') {
+      const normBase = normalizeAiBaseUrl(patch.aiSummary.baseUrl)
+      if (!normBase) {
+        throw new Error('AI 接口 Base URL 无效，请填写 http(s) 地址（如 https://api.deepseek.com/v1）')
+      }
+      mergedAi.baseUrl = normBase
+    }
+    if (typeof patch.aiSummary.model === 'string' && patch.aiSummary.model.trim()) {
+      mergedAi.model = patch.aiSummary.model.trim().slice(0, 80)
+    }
+    if (typeof patch.aiSummary.apiKey === 'string') {
+      mergedAi.apiKey = patch.aiSummary.apiKey.trim()
+    }
+    if (patch.aiSummary.timeoutMs !== undefined) {
+      mergedAi.timeoutMs = patch.aiSummary.timeoutMs
+    }
+    next.aiSummary = normalizeAiSummary(mergedAi)
+  }
   if (patch.barkUrl !== undefined) {
     if (patch.barkUrl === '') {
       next.barkUrl = ''
@@ -312,9 +379,12 @@ export function recordPushStatus(entry, dataDir) {
 
 export function toPublicSnapshot(settings, dataDir) {
   const { configured, masked } = maskBarkUrl(settings.barkUrl)
+  const aiKeyMask = maskSecret(settings.aiSummary?.apiKey || '')
   return {
     urlConfigured: configured,
     urlMasked: masked,
+    aiKeyConfigured: aiKeyMask.configured,
+    aiKeyMasked: aiKeyMask.masked,
     settings: {
       enabled: settings.enabled,
       events: { ...settings.events },
@@ -323,6 +393,12 @@ export function toPublicSnapshot(settings, dataDir) {
       group: settings.group,
       sound: settings.sound,
       quietHours: { ...settings.quietHours },
+      aiSummary: {
+        enabled: Boolean(settings.aiSummary?.enabled),
+        baseUrl: settings.aiSummary?.baseUrl || DEFAULT_AI_SUMMARY.baseUrl,
+        model: settings.aiSummary?.model || DEFAULT_AI_SUMMARY.model,
+        timeoutMs: settings.aiSummary?.timeoutMs || DEFAULT_AI_SUMMARY.timeoutMs,
+      },
     },
     eventMeta: EVENT_META,
     lastStatus: loadLastStatus(dataDir),

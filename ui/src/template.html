@@ -945,6 +945,40 @@
 
         <div class="card">
           <div class="card-head">
+            <h2 class="card-title-strong">AI 摘要优化（可选）</h2>
+            <span id="ai-key-badge" class="pill pill-muted">本地净化</span>
+          </div>
+          <label class="switch-row">
+            <div>
+              <div>启用后台 AI 精炼通知正文</div>
+              <div class="hint">默认已自动清洗 Markdown 与文件路径；开启后会在后台调用轻量模型把回复压缩为 1~2 句锁屏友好结论，超时自动降级，绝不阻塞主循环。</div>
+            </div>
+            <input id="ai-enabled" type="checkbox" />
+          </label>
+          <div class="grid-3">
+            <div class="field">
+              <label for="ai-base-url">OpenAI 兼容 Base URL</label>
+              <input id="ai-base-url" type="text" placeholder="https://api.deepseek.com/v1" />
+            </div>
+            <div class="field">
+              <label for="ai-model">模型名称（Model）</label>
+              <input id="ai-model" type="text" placeholder="deepseek-chat / gpt-4o-mini" />
+            </div>
+            <div class="field">
+              <label for="ai-api-key">API Key（本地 Ollama 可留空）</label>
+              <input id="ai-api-key" type="password" autocomplete="off" spellcheck="false" />
+            </div>
+          </div>
+          <div class="input-row">
+            <button id="btn-save-ai" class="btn btn-primary btn-sm" type="button">保存 AI 配置</button>
+            <button id="btn-test-ai" class="btn btn-sm" type="button">测试摘要效果</button>
+            <button id="btn-clear-ai-key" class="btn btn-sm" type="button">清除 Key</button>
+          </div>
+          <div id="ai-feedback" class="feedback hidden" role="status"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
             <h2 class="card-title-strong">快速发送自定义通知</h2>
           </div>
           <div class="input-row">

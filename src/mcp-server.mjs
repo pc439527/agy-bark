@@ -19,6 +19,7 @@ import {
   saveSettingsPatch,
   toPublicSnapshot,
 } from './settings.mjs'
+import { summarizeForNotification } from './summarizer.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const APP_URI = 'ui://bark-notify/settings.html'
@@ -268,6 +269,15 @@ server.registerTool(
           allowUrgent: z.boolean().optional(),
         })
         .optional(),
+      aiSummary: z
+        .object({
+          enabled: z.boolean().optional(),
+          baseUrl: z.string().optional(),
+          apiKey: z.string().optional(),
+          model: z.string().optional(),
+          timeoutMs: z.number().optional(),
+        })
+        .optional(),
       range: z.enum(['today', '7d', 'all']).optional(),
       status: z.enum(['all', 'ok', 'fail']).optional(),
     },
@@ -396,6 +406,62 @@ server.registerTool(
         content: [{ type: 'text', text: message }],
         structuredContent: { ok: false, error: message, snapshot: full },
       }
+    }
+  },
+)
+
+server.registerTool(
+  'bark_clear_ai_key',
+  {
+    title: 'Clear AI Summary API Key (App Only)',
+    description: 'Clear the saved AI summary API key.',
+    inputSchema: {
+      range: z.enum(['today', '7d', 'all']).optional(),
+      status: z.enum(['all', 'ok', 'fail']).optional(),
+    },
+    _meta: APP_ONLY_META,
+  },
+  async ({ range, status } = {}) => {
+    saveSettingsPatch({ aiSummary: { apiKey: '' } }, DATA_DIR)
+    const full = getFullState({ range: range || 'today', status: status || 'all' })
+    return {
+      content: [{ type: 'text', text: '已清除 AI API Key' }],
+      structuredContent: { ok: true, snapshot: full },
+    }
+  },
+)
+
+server.registerTool(
+  'bark_test_ai_summary',
+  {
+    title: 'Preview AI Notification Summary (App Only)',
+    description: 'Run a sample markdown reply through the AI summarizer and return the polished preview.',
+    inputSchema: {},
+    _meta: APP_ONLY_META,
+  },
+  async () => {
+    const settings = loadSettings(DATA_DIR)
+    const sample = {
+      eventLabel: '任务完成',
+      workspace: 'agy-bark',
+      userInput: '优化手机端通知排版，并用 AI 总结通知正文',
+      detail: '',
+      assistantText:
+        '已完成 `v0.3.0` 升级：\n### 主要变更\n1. **原生三段式排版**：[bark-client.mjs](file:///Users/demo/agy-bark/src/bark-client.mjs) 新增 `subtitle` 字段。\n2. **后台 AI 摘要**：支持任意 OpenAI 兼容接口并自动降级。',
+    }
+    const result = await summarizeForNotification(
+      sample,
+      { ...settings.aiSummary, enabled: true },
+      { maxBodyChars: settings.maxBodyChars || 160 },
+    )
+    return {
+      content: [{ type: 'text', text: result.text }],
+      structuredContent: {
+        ok: result.usedAi,
+        usedAi: result.usedAi,
+        text: result.text,
+        aiError: result.aiError || '',
+      },
     }
   },
 )

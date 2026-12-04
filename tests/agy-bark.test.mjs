@@ -14,7 +14,9 @@ import {
   intentOfHookPayload,
   workspaceTitleOf,
 } from '../src/hook-logic.mjs'
+import { cleanNotificationText, truncateGracefully } from '../src/formatter.mjs'
 import { appendHistoryEntry, buildDashboardStats, clearHistory, loadHistory } from '../src/history.mjs'
+import { summarizeForNotification } from '../src/summarizer.mjs'
 import {
   isInQuietHours,
   loadSettings,
@@ -323,4 +325,59 @@ test('history persistence and dashboard analytics compute KPIs, heatmaps, and di
   } finally {
     fs.rmSync(dir, { recursive: true, force: true })
   }
+})
+
+test('cleanNotificationText strips markdown, file links, and code blocks', () => {
+  const raw = [
+    '### 本次升级内容',
+    '1. **原生单色图标**：[logo.svg](file:///Users/kinder/Desktop/agy-bark/assets/logo.svg) 已改为 `#8E9299`。',
+    '```js',
+    'console.log(1)',
+    '```',
+  ].join('\n')
+  const cleaned = cleanNotificationText(raw)
+  assert.equal(cleaned.includes('###'), false)
+  assert.equal(cleaned.includes('**'), false)
+  assert.equal(cleaned.includes('file://'), false)
+  assert.equal(cleaned.includes('`'), false)
+  assert.equal(cleaned.includes('logo.svg'), true)
+  assert.equal(cleaned.includes('[代码片段]'), true)
+  assert.equal(truncateGracefully('第一句完成。第二句非常非常长会被截断掉', 10), '第一句完成。')
+})
+
+test('summarizeForNotification uses AI when configured and falls back cleanly on error', async () => {
+  const okRes = await summarizeForNotification(
+    {
+      eventLabel: '任务完成',
+      workspace: 'agy-bark',
+      userInput: '优化通知',
+      assistantText: '### 完成了\n- 修改了 [a.js](file:///tmp/a.js)',
+    },
+    { enabled: true, baseUrl: 'https://api.example.com/v1', apiKey: 'sk-test', model: 'fast-mini' },
+    {
+      fetchImpl: async () => ({
+        ok: true,
+        json: async () => ({
+          choices: [{ message: { content: '已完成通知排版与 AI 摘要优化，可直接体验。' } }],
+        }),
+      }),
+    },
+  )
+  assert.equal(okRes.usedAi, true)
+  assert.equal(okRes.text, '已完成通知排版与 AI 摘要优化，可直接体验。')
+
+  const fallbackRes = await summarizeForNotification(
+    {
+      eventLabel: '任务完成',
+      workspace: 'agy-bark',
+      assistantText: '### 完成了\n修改了 [a.js](file:///tmp/a.js)',
+    },
+    { enabled: true, baseUrl: 'https://api.example.com/v1', apiKey: 'sk-test', model: 'fast-mini' },
+    {
+      fetchImpl: async () => ({ ok: false, status: 503 }),
+    },
+  )
+  assert.equal(fallbackRes.usedAi, false)
+  assert.equal(fallbackRes.text.includes('file://'), false)
+  assert.equal(fallbackRes.text.includes('a.js'), true)
 })
