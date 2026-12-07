@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>对话通知跟踪</title>
+  <style>
+    :root {
+      color-scheme: dark light;
+      --bg-card: var(--color-background-secondary, #14171f);
+      --bg-elev: var(--color-background-tertiary, #1c202b);
+      --border: var(--color-border-primary, rgba(255, 255, 255, 0.1));
+      --text-1: var(--color-text-primary, #f3f4f6);
+      --text-2: var(--color-text-secondary, #9ca3af);
+      --accent: #4c8dff;
+      --ok: #34d399;
+      --ok-bg: rgba(52, 211, 153, 0.15);
+      --muted-bg: rgba(148, 163, 184, 0.14);
+      --font: var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 6px 2px;
+      background: transparent;
+      color: var(--text-1);
+      font-family: var(--font);
+      font-size: 13px;
+    }
+    .bar {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      flex: 1;
+    }
+    .bell-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--muted-bg);
+      color: var(--text-2);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: all 0.15s ease;
+    }
+    .bell-btn.on {
+      background: var(--ok-bg);
+      border-color: rgba(52, 211, 153, 0.4);
+      color: var(--ok);
+    }
+    .bell-btn:hover:not(:disabled) {
+      filter: brightness(1.12);
+    }
+    .bell-btn:disabled { opacity: 0.6; cursor: wait; }
+    .meta {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .title {
+      font-weight: 600;
+      font-size: 13px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .sub {
+      font-size: 11.5px;
+      color: var(--text-2);
+    }
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .pill-btn {
+      padding: 4px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-elev);
+      color: var(--text-1);
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .pill-btn.active {
+      background: rgba(76, 141, 255, 0.18);
+      border-color: rgba(76, 141, 255, 0.45);
+      color: var(--accent);
+    }
+    .pill-btn:disabled { opacity: 0.55; cursor: wait; }
+    .channels {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      padding-top: 6px;
+      border-top: 1px solid var(--border);
+    }
+    .channels-label {
+      font-size: 11px;
+      color: var(--text-2);
+      margin-right: 2px;
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="bar" id="root">
+    <div class="row">
+      <div class="left">
+        <button id="btn-bell" class="bell-btn" type="button" title="切换通知跟踪">
+          <svg id="icon-bell" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/>
+            <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>
+          </svg>
+        </button>
+        <div class="meta">
+          <div id="title" class="title">加载中…</div>
+          <div id="sub" class="sub"></div>
+        </div>
+      </div>
+      <div class="actions">
+        <button id="btn-toggle" class="pill-btn" type="button">切换</button>
+        <button id="btn-inherit" class="pill-btn hidden" type="button">恢复默认</button>
+      </div>
+    </div>
+    <div id="channels-row" class="channels hidden"></div>
+  </div>
+  <script type="module">/*__TOGGLE_BUNDLE__*/</script>
+</body>
+</html>

@@ -160,7 +160,7 @@ export function dedupKeyOfHookPayload(payload, intent) {
  * Compose the Bark notification body (pure text, without repeating the subtitle headline),
  * cleaning Markdown/file URLs and honoring maxBodyChars.
  */
-export function composeBody(intent, settings, assistantText = '') {
+export function composeBody(intent, settings, assistantText = '', maxCharsOverride = null) {
   const parts = []
   if (intent.detail && intent.detail.length > 0) {
     parts.push(cleanNotificationText(intent.detail))
@@ -170,7 +170,9 @@ export function composeBody(intent, settings, assistantText = '') {
     if (cleanedReply.length > 0) parts.push(cleanedReply)
   }
   const combined = parts.filter(Boolean).join('\n')
-  const limit = settings.maxBodyChars || 160
+  const limit = Number.isFinite(Number(maxCharsOverride)) && Number(maxCharsOverride) > 0
+    ? Number(maxCharsOverride)
+    : (settings.maxBodyChars || 160)
   if (!combined) return intent.headline
   return truncateGracefully(combined, limit)
 }

@@ -18,15 +18,39 @@ const BARK_SOUND_KEYS = [
   'silence',
 ]
 
+const MACOS_SOUND_KEYS = [
+  '',
+  'Glass',
+  'Ping',
+  'Pop',
+  'Purr',
+  'Hero',
+  'Submarine',
+  'Tink',
+]
+
 const LEVEL_BADGE = {
   active: { text: 'active', cls: 'pill-info' },
   timeSensitive: { text: 'timeSensitive', cls: 'pill-warn' },
+  critical: { text: 'critical', cls: 'pill-err' },
   passive: { text: 'passive', cls: 'pill-muted' },
+}
+
+const CHANNEL_ICON = {
+  iphone: '📱',
+  apple_watch: '⌚',
+  ipad: '📲',
+  mac: '💻',
+  feishu: '🐦',
+  wecom: '💬',
+  webhook: '🔗',
+  macos: '🖥',
+  custom: '🔔',
 }
 
 const CHART_COLORS = ['#4c8dff', '#f59e0b', '#34d399', '#a78bfa', '#f472b6', '#38bdf8']
 
-const app = new App({ name: 'agy-bark', version: '0.4.0' }, {})
+const app = new App({ name: 'agy-bark', version: '0.5.0' }, {})
 
 const state = {
   loading: true,
@@ -37,6 +61,8 @@ const state = {
   status: 'all',
   heatMode: 'all',
   search: '',
+  expandSessions: false,
+  editingChannel: null, // null | { isNew, id, type, preset, ... }
   busy: false,
   feedback: {},
 }
@@ -55,6 +81,21 @@ function M() {
   return MESSAGES[currentLang()] || MESSAGES.zh
 }
 
+function escapeHtml(str) {
+  return String(str)
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+}
+
+function bellSvg(on) {
+  if (on) {
+    return `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>`
+  }
+  return `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.7 3A6 6 0 0 1 18 8a21.3 21.3 0 0 0 .6 5"/><path d="M17 17H3s3-2 3-9a4.67 4.67 0 0 1 .3-1.7"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/><line x1="2" y1="2" x2="22" y2="22"/></svg>`
+}
+
 function setFeedback(area, type, text) {
   state.feedback[area] = text ? { type, text } : null
   renderFeedback()
@@ -65,6 +106,7 @@ function renderFeedback() {
     ['overview', 'overview-feedback'],
     ['history', 'history-feedback'],
     ['rules', 'rules-feedback'],
+    ['tracking', 'tracking-feedback'],
     ['url', 'url-feedback'],
     ['content', 'content-feedback'],
     ['ai', 'ai-feedback'],
@@ -117,6 +159,7 @@ function applyStaticI18n() {
   el('history-search').placeholder = m.historySearchPh
   el('custom-title').placeholder = m.customTitlePh
   el('custom-body').placeholder = m.customBodyPh
+  if (el('ch-name')) el('ch-name').placeholder = m.chNamePh
 
   for (const node of document.querySelectorAll('[data-i18n]')) {
     const key = node.dataset.i18n
@@ -279,17 +322,144 @@ function renderDonut(container, items, centerVal, centerSub, labelMapper) {
   `
 }
 
-function escapeHtml(str) {
-  return String(str)
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
+function renderSessions() {
+  const m = M()
+  const { sessions = [], channels = [], settings } = state.snapshot
+  const defaultNew = settings?.tracking?.defaultNewConversation !== false
+  const modeBadge = el('sessions-mode-badge')
+  modeBadge.textContent = defaultNew ? m.sessionsModeOn : m.sessionsModeOff
+  modeBadge.className = `pill ${defaultNew ? 'pill-info' : 'pill-warn'}`
+
+  const listEl = el('sessions-list')
+  const expandWrap = el('sessions-expand-wrap')
+  const expandBtn = el('btn-expand-sessions')
+
+  if (sessions.length === 0) {
+    listEl.innerHTML = `<div class="empty-state">${escapeHtml(m.sessionsEmpty)}</div>`
+    expandWrap.classList.add('hidden')
+    return
+  }
+
+  const visible = state.expandSessions ? sessions : sessions.slice(0, 5)
+  const enabledChannels = channels.filter((c) => c.enabled && c.configured)
+  listEl.innerHTML = ''
+
+  for (const sess of visible) {
+    const row = document.createElement('div')
+    row.className = 'session-row'
+
+    const left = document.createElement('div')
+    left.className = 'session-left'
+
+    const bellBtn = document.createElement('button')
+    bellBtn.type = 'button'
+    bellBtn.className = `bell-toggle ${sess.effectiveEnabled ? 'on' : ''}`
+    bellBtn.disabled = state.busy
+    bellBtn.title = sess.effectiveEnabled ? m.sessionToggleTitleOn : m.sessionToggleTitleOff
+    bellBtn.innerHTML = bellSvg(sess.effectiveEnabled)
+    bellBtn.addEventListener('click', () => {
+      const nextOverride = sess.effectiveEnabled ? 'off' : 'on'
+      void updateSessionTracking(sess.conversationId, { override: nextOverride })
+    })
+
+    const info = document.createElement('div')
+    info.className = 'session-info'
+
+    const titleRow = document.createElement('div')
+    titleRow.className = 'session-title-row'
+
+    if (sess.isRunning) {
+      const dot = document.createElement('span')
+      dot.className = 'running-dot'
+      dot.title = m.sessionRunning
+      titleRow.appendChild(dot)
+    }
+
+    const titleEl = document.createElement('span')
+    titleEl.className = 'session-title'
+    titleEl.textContent = sess.title || sess.workspace || sess.conversationId.slice(0, 12)
+    titleEl.title = sess.title || sess.conversationId
+    titleRow.appendChild(titleEl)
+
+    const wsPill = document.createElement('span')
+    wsPill.className = 'pill pill-muted'
+    wsPill.textContent = sess.workspace || 'Antigravity'
+    titleRow.appendChild(wsPill)
+
+    const meta = document.createElement('div')
+    meta.className = 'session-meta'
+    const statusLabel =
+      sess.override === 'on'
+        ? m.sessionOn
+        : sess.override === 'off'
+          ? m.sessionOff
+          : sess.effectiveEnabled
+            ? m.sessionInheritOn
+            : m.sessionInheritOff
+    const statusCls = sess.effectiveEnabled ? 'pill-ok' : 'pill-muted'
+    meta.innerHTML = `<span class="pill ${statusCls}">${escapeHtml(statusLabel)}</span><span>${escapeHtml(formatShortTime(sess.lastActiveAt))}</span>`
+
+    info.appendChild(titleRow)
+    info.appendChild(meta)
+    left.appendChild(bellBtn)
+    left.appendChild(info)
+
+    const actions = document.createElement('div')
+    actions.className = 'session-actions'
+
+    if (enabledChannels.length > 1) {
+      const chSelect = document.createElement('select')
+      chSelect.className = 'select-pill'
+      chSelect.style.maxWidth = '150px'
+      chSelect.disabled = state.busy
+      const optAll = document.createElement('option')
+      optAll.value = ''
+      optAll.textContent = m.sessionAllChannels
+      chSelect.appendChild(optAll)
+      for (const ch of enabledChannels) {
+        const opt = document.createElement('option')
+        opt.value = ch.id
+        opt.textContent = ch.name
+        chSelect.appendChild(opt)
+      }
+      chSelect.value = Array.isArray(sess.channelIds) && sess.channelIds.length === 1 ? sess.channelIds[0] : ''
+      chSelect.addEventListener('change', () => {
+        const cid = chSelect.value
+        void updateSessionTracking(sess.conversationId, { channelIds: cid ? [cid] : null })
+      })
+      actions.appendChild(chSelect)
+    }
+
+    if (sess.override !== null) {
+      const resetBtn = document.createElement('button')
+      resetBtn.type = 'button'
+      resetBtn.className = 'btn btn-sm'
+      resetBtn.textContent = m.sessionResetInherit
+      resetBtn.disabled = state.busy
+      resetBtn.addEventListener('click', () => {
+        void updateSessionTracking(sess.conversationId, { override: null })
+      })
+      actions.appendChild(resetBtn)
+    }
+
+    row.appendChild(left)
+    row.appendChild(actions)
+    listEl.appendChild(row)
+  }
+
+  if (sessions.length > 5) {
+    expandWrap.classList.remove('hidden')
+    expandBtn.textContent = state.expandSessions
+      ? m.sessionCollapse
+      : m.sessionExpandAll(sessions.length)
+  } else {
+    expandWrap.classList.add('hidden')
+  }
 }
 
 function renderOverview() {
   const m = M()
-  const { urlConfigured, urlMasked, settings, dashboard } = state.snapshot
+  const { hasAnyChannel, enabledChannelCount = 0, channels = [], settings, dashboard } = state.snapshot
   const kpi = dashboard?.kpi || {
     total: 0,
     successCount: 0,
@@ -307,6 +477,8 @@ function renderOverview() {
     ? `${formatDateTime(dashboard.rangeStart)} - ${m.now}`
     : ''
 
+  renderSessions()
+
   el('kpi-total').textContent = String(kpi.total)
   el('kpi-total-meta').innerHTML = `
     <span><span class="dot-ok">●</span> ${kpi.successCount} ${escapeHtml(m.kpiSuccess)}</span>
@@ -320,26 +492,26 @@ function renderOverview() {
   renderSparkline(el('spark-latency'), kpi.sparkLatency, '#34d399')
 
   const enabledEvents = Object.values(settings.events || {}).filter(Boolean).length
-  const totalEvents = Object.keys(settings.events || {}).length || 7
+  const totalEvents = Object.keys(settings.events || {}).length || 8
   const channelEl = el('kpi-channel')
-  if (!urlConfigured) {
+  if (!hasAnyChannel) {
     channelEl.textContent = m.channelUnset
     channelEl.style.color = 'var(--warn)'
-  } else if (!settings.enabled) {
+  } else if (!settings.enabled || enabledChannelCount === 0) {
     channelEl.textContent = m.channelPaused
     channelEl.style.color = 'var(--text-2)'
   } else {
-    channelEl.textContent = m.channelReady
+    channelEl.textContent = m.channelReadyMulti(enabledChannelCount)
     channelEl.style.color = 'var(--ok)'
   }
-  el('kpi-channel-meta').textContent = urlConfigured
-    ? m.channelMetaReady(urlMasked, enabledEvents, totalEvents)
+  el('kpi-channel-meta').textContent = hasAnyChannel
+    ? m.channelMetaReady(channels.length, enabledEvents, totalEvents)
     : m.channelMetaUnset(enabledEvents, totalEvents)
   el('kpi-channel-extra').textContent = settings.quietHours?.enabled
     ? m.quietOn(settings.quietHours.start, settings.quietHours.end)
     : m.quietOff
 
-  el('btn-quick-test').disabled = !urlConfigured || state.busy
+  el('btn-quick-test').disabled = enabledChannelCount === 0 || state.busy
 
   renderHeatmap(dashboard)
   renderTimelines(dashboard)
@@ -365,7 +537,7 @@ function renderHistory() {
   const q = state.search.trim().toLowerCase()
   const filtered = q
     ? items.filter((item) =>
-        `${item.title} ${item.workspace} ${item.bodyPreview} ${item.event} ${item.message}`
+        `${item.title} ${item.workspace} ${item.bodyPreview} ${item.event} ${item.message} ${item.channelSummary || ''}`
           .toLowerCase()
           .includes(q),
       )
@@ -390,6 +562,7 @@ function renderHistory() {
       <span class="pill ${item.ok ? 'pill-ok' : 'pill-err'}">${escapeHtml(item.ok ? m.historyOk : m.historyFail)}</span>
       <span class="history-title">${escapeHtml(item.title || 'Antigravity')}</span>
       <span class="pill pill-muted">${escapeHtml(m.eventLabels[item.event] || item.event)}</span>
+      ${item.channelSummary ? `<span class="pill pill-info">${escapeHtml(item.channelSummary)}</span>` : ''}
     `
 
     const body = document.createElement('div')
@@ -404,11 +577,23 @@ function renderHistory() {
     main.appendChild(body)
     main.appendChild(meta)
 
+    if (Array.isArray(item.deliveries) && item.deliveries.length > 1) {
+      const delivWrap = document.createElement('div')
+      delivWrap.className = 'delivery-badges'
+      for (const d of item.deliveries) {
+        const badge = document.createElement('span')
+        badge.className = `pill ${d.ok ? 'pill-ok' : 'pill-err'}`
+        badge.textContent = `${d.channelName} (${d.ok ? `${d.latencyMs}ms` : d.message})`
+        delivWrap.appendChild(badge)
+      }
+      main.appendChild(delivWrap)
+    }
+
     const resendBtn = document.createElement('button')
     resendBtn.className = 'btn btn-sm'
     resendBtn.type = 'button'
     resendBtn.textContent = m.historyResend
-    resendBtn.disabled = !state.snapshot.urlConfigured || state.busy
+    resendBtn.disabled = !state.snapshot.hasAnyChannel || state.busy
     resendBtn.addEventListener('click', () => {
       void sendTestOrCustom(
         { title: item.title, body: item.bodyPreview || item.message, level: item.level },
@@ -462,27 +647,268 @@ function renderRules() {
   el('quiet-urgent').checked = Boolean(qh.allowUrgent)
 }
 
+function openChannelEditor(draft) {
+  state.editingChannel = { ...draft }
+  renderChannelEditor()
+}
+
+function closeChannelEditor() {
+  state.editingChannel = null
+  el('channel-editor').classList.add('hidden')
+}
+
+function renderChannelEditor() {
+  const m = M()
+  const box = el('channel-editor')
+  const draft = state.editingChannel
+  if (!draft) {
+    box.classList.add('hidden')
+    return
+  }
+
+  box.classList.remove('hidden')
+  el('ch-editor-title').textContent = draft.isNew ? m.chEditorAddTitle : m.chEditorEditTitle
+  el('ch-editor-type-pill').textContent = m.chTypeNames[draft.type] || draft.type
+
+  el('ch-name').value = draft.name || ''
+  el('ch-type').value = draft.type || 'bark'
+  el('ch-preset').value = draft.preset || (draft.type === 'bark' ? 'iphone' : draft.type)
+
+  const isBark = draft.type === 'bark'
+  const isMacos = draft.type === 'macos'
+  const hasSecret = draft.type === 'feishu' || draft.type === 'webhook'
+
+  el('ch-preset-field').classList.toggle('hidden', !isBark)
+  el('ch-url-wrap').classList.toggle('hidden', isMacos)
+  el('ch-macos-note').classList.toggle('hidden', !isMacos)
+  el('ch-secret-wrap').classList.toggle('hidden', !hasSecret)
+  el('ch-bark-extra').classList.toggle('hidden', !isBark)
+  el('ch-level-wrap').classList.toggle('hidden', !isBark)
+  el('ch-sound-wrap').classList.toggle('hidden', !isBark && !isMacos)
+
+  if (!isMacos) {
+    const urlLabel =
+      draft.type === 'feishu'
+        ? m.chUrlLabelFeishu
+        : draft.type === 'wecom'
+          ? m.chUrlLabelWecom
+          : draft.type === 'webhook'
+            ? m.chUrlLabelWebhook
+            : m.chUrlLabelBark
+    const urlPh = draft.configured && !draft.isNew
+      ? m.chUrlPhConfigured(draft.urlMasked)
+      : draft.type === 'feishu'
+        ? m.chUrlPhFeishu
+        : draft.type === 'wecom'
+          ? m.chUrlPhWecom
+          : draft.type === 'webhook'
+            ? m.chUrlPhWebhook
+            : m.chUrlPhBark
+    el('ch-url-label').textContent = urlLabel
+    el('ch-url').placeholder = urlPh
+    el('ch-url').value = draft.urlDraft || ''
+  }
+
+  if (hasSecret) {
+    el('ch-secret-label').textContent =
+      draft.type === 'feishu' ? m.chSecretLabelFeishu : m.chSecretLabelWebhook
+    el('ch-secret').placeholder = draft.secretConfigured && !draft.isNew
+      ? m.chSecretPhConfigured(draft.secretMasked)
+      : m.chSecretPh
+    el('ch-secret').value = draft.secretDraft || ''
+  }
+
+  el('ch-max-chars').value = draft.maxBodyChars != null ? String(draft.maxBodyChars) : ''
+  el('ch-level').value = draft.levelOverride || ''
+  el('ch-group').value = draft.group || ''
+  el('ch-icon').value = draft.icon || ''
+  el('ch-call').checked = Boolean(draft.call)
+  el('ch-respect-quiet').checked = draft.respectQuietHours !== false
+
+  const soundSel = el('ch-sound')
+  soundSel.innerHTML = ''
+  const soundKeys = isMacos ? MACOS_SOUND_KEYS : BARK_SOUND_KEYS
+  for (const val of soundKeys) {
+    const opt = document.createElement('option')
+    opt.value = val
+    opt.textContent = val === '' ? m.soundDefault : val === 'silence' ? m.soundSilence : val
+    soundSel.appendChild(opt)
+  }
+  soundSel.value = draft.sound || ''
+
+  const useCustomEvents = Boolean(draft.events)
+  el('ch-custom-events-toggle').checked = useCustomEvents
+  const evGrid = el('ch-events-grid')
+  evGrid.classList.toggle('hidden', !useCustomEvents)
+  if (useCustomEvents) {
+    const activeMeta = currentLang() === 'en' && state.snapshot.eventMetaEn
+      ? state.snapshot.eventMetaEn
+      : state.snapshot.eventMeta
+    evGrid.innerHTML = ''
+    for (const [key, meta] of Object.entries(activeMeta || {})) {
+      const lbl = document.createElement('label')
+      lbl.className = 'ch-event-chip'
+      const cb = document.createElement('input')
+      cb.type = 'checkbox'
+      cb.checked = Boolean(draft.events[key])
+      cb.addEventListener('change', () => {
+        draft.events = { ...(draft.events || {}), [key]: cb.checked }
+      })
+      const span = document.createElement('span')
+      span.textContent = meta.label
+      lbl.appendChild(cb)
+      lbl.appendChild(span)
+      evGrid.appendChild(lbl)
+    }
+  }
+}
+
+function renderChannelsList() {
+  const m = M()
+  const { channels = [], enabledChannelCount = 0 } = state.snapshot
+  const badge = el('channels-count-badge')
+  badge.textContent = m.channelsBadge(enabledChannelCount, channels.length)
+  badge.className = `pill ${enabledChannelCount > 0 ? 'pill-ok' : 'pill-warn'}`
+
+  const listEl = el('channels-list')
+  if (channels.length === 0) {
+    listEl.innerHTML = `<div class="empty-state">${escapeHtml(m.channelsEmpty)}</div>`
+    return
+  }
+
+  listEl.innerHTML = ''
+  for (const ch of channels) {
+    const card = document.createElement('div')
+    card.className = 'channel-card'
+
+    const main = document.createElement('div')
+    main.className = 'channel-main'
+
+    const icon = CHANNEL_ICON[ch.preset] || CHANNEL_ICON[ch.type] || '🔔'
+    const typeLabel = m.chTypeNames[ch.type] || ch.type
+    const statePill = !ch.configured
+      ? `<span class="pill pill-warn">${escapeHtml(m.chUnsetTag)}</span>`
+      : ch.enabled
+        ? `<span class="pill pill-ok">${escapeHtml(m.chEnabledTag)}</span>`
+        : `<span class="pill pill-muted">${escapeHtml(m.chDisabledTag)}</span>`
+
+    const tags = []
+    if (ch.urlMasked) tags.push(ch.urlMasked)
+    if (ch.maxBodyChars) tags.push(`${ch.maxBodyChars} chars`)
+    if (ch.levelOverride) tags.push(ch.levelOverride)
+    if (ch.call) tags.push('call=1')
+    if (ch.events) {
+      const cnt = Object.values(ch.events).filter(Boolean).length
+      tags.push(`events ${cnt}/${Object.keys(ch.events).length}`)
+    }
+
+    main.innerHTML = `
+      <div class="channel-head">
+        <span>${icon}</span>
+        <span class="channel-name">${escapeHtml(ch.name)}</span>
+        <span class="pill pill-info">${escapeHtml(typeLabel)}</span>
+        ${statePill}
+      </div>
+      <div class="channel-sub">${escapeHtml(tags.join(' · ') || '—')}</div>
+    `
+
+    const actions = document.createElement('div')
+    actions.className = 'channel-actions'
+
+    const toggleCb = document.createElement('input')
+    toggleCb.type = 'checkbox'
+    toggleCb.checked = Boolean(ch.enabled)
+    toggleCb.disabled = state.busy
+    toggleCb.title = ch.enabled ? m.chEnabledTag : m.chDisabledTag
+    toggleCb.style.width = '16px'
+    toggleCb.style.height = '16px'
+    toggleCb.style.accentColor = 'var(--accent)'
+    toggleCb.addEventListener('change', () => {
+      void saveChannelPatch({ id: ch.id, enabled: toggleCb.checked })
+    })
+
+    const testBtn = document.createElement('button')
+    testBtn.type = 'button'
+    testBtn.className = 'btn btn-sm'
+    testBtn.textContent = m.chTestBtn
+    testBtn.disabled = !ch.configured || state.busy
+    testBtn.addEventListener('click', () => {
+      void sendTestOrCustom({ channelId: ch.id }, 'url')
+    })
+
+    const editBtn = document.createElement('button')
+    editBtn.type = 'button'
+    editBtn.className = 'btn btn-sm'
+    editBtn.textContent = m.chEditBtn
+    editBtn.disabled = state.busy
+    editBtn.addEventListener('click', () => {
+      openChannelEditor({
+        ...ch,
+        isNew: false,
+        urlDraft: '',
+        secretDraft: '',
+        events: ch.events ? { ...ch.events } : null,
+      })
+    })
+
+    const delBtn = document.createElement('button')
+    delBtn.type = 'button'
+    delBtn.className = 'btn btn-sm'
+    delBtn.textContent = m.chDeleteBtn
+    delBtn.disabled = state.busy
+    delBtn.addEventListener('click', () => {
+      void removeChannel(ch.id)
+    })
+
+    actions.appendChild(toggleCb)
+    actions.appendChild(testBtn)
+    actions.appendChild(editBtn)
+    actions.appendChild(delBtn)
+
+    card.appendChild(main)
+    card.appendChild(actions)
+    listEl.appendChild(card)
+  }
+}
+
 function renderSettings() {
   const m = M()
-  const { urlConfigured, urlMasked, settings } = state.snapshot
+  const { hasAnyChannel, channels = [], settings } = state.snapshot
 
   el('master-enabled').checked = Boolean(settings.enabled)
 
-  const urlInput = el('bark-url-input')
-  urlInput.placeholder = urlConfigured ? m.urlPhConfigured(urlMasked) : m.urlPhUnconfigured
-
-  const badge = el('url-config-badge')
-  if (urlConfigured) {
-    badge.textContent = m.badgeConfigured(urlMasked)
-    badge.className = 'pill pill-ok'
-  } else {
-    badge.textContent = m.badgeUnconfigured
-    badge.className = 'pill pill-warn'
+  const tracking = settings.tracking || {
+    defaultNewConversation: true,
+    longTaskFallback: { enabled: true, minDurationSec: 60, allowUrgent: true },
   }
+  el('tracking-default-new').checked = Boolean(tracking.defaultNewConversation)
+  el('tracking-fallback-enabled').checked = Boolean(tracking.longTaskFallback?.enabled)
+  if (document.activeElement !== el('tracking-fallback-sec')) {
+    el('tracking-fallback-sec').value = String(tracking.longTaskFallback?.minDurationSec || 60)
+  }
+  el('tracking-fallback-urgent').checked = Boolean(tracking.longTaskFallback?.allowUrgent)
 
-  el('btn-clear-url').disabled = !urlConfigured || state.busy
-  el('btn-test-push').disabled = !urlConfigured || state.busy
-  el('btn-send-custom').disabled = !urlConfigured || state.busy
+  renderChannelsList()
+  renderChannelEditor()
+
+  // Populate custom push channel selector
+  const customChSel = el('custom-channel')
+  const prevCustomCh = customChSel.value
+  customChSel.innerHTML = ''
+  const allOpt = document.createElement('option')
+  allOpt.value = ''
+  allOpt.textContent = m.customChannelAll
+  customChSel.appendChild(allOpt)
+  for (const ch of channels.filter((c) => c.configured)) {
+    const opt = document.createElement('option')
+    opt.value = ch.id
+    opt.textContent = `${CHANNEL_ICON[ch.preset] || '🔔'} ${ch.name}`
+    customChSel.appendChild(opt)
+  }
+  if ([...customChSel.options].some((o) => o.value === prevCustomCh)) {
+    customChSel.value = prevCustomCh
+  }
+  el('btn-send-custom').disabled = !hasAnyChannel || state.busy
 
   el('include-assistant-text').checked = Boolean(settings.includeAssistantText)
   if (document.activeElement !== el('max-body-chars')) {
@@ -595,6 +1021,75 @@ async function savePatch(patch, feedbackArea = 'url', showSuccess = true) {
   }
 }
 
+async function saveChannelPatch(channelPatch, closeAfter = false) {
+  state.busy = true
+  render()
+  try {
+    const result = await app.callServerTool({
+      name: 'bark_save_channel',
+      arguments: { ...channelPatch, range: state.range, status: state.status },
+    })
+    const sc = result?.structuredContent
+    if (sc?.ok && sc.snapshot) {
+      state.snapshot = sc.snapshot
+      if (closeAfter) state.editingChannel = null
+      setFeedback('url', 'success', M().chSaved)
+    } else {
+      setFeedback('url', 'error', sc?.error || 'Error')
+    }
+  } catch (err) {
+    setFeedback('url', 'error', err?.message || 'Error')
+  } finally {
+    state.busy = false
+    render()
+  }
+}
+
+async function removeChannel(channelId) {
+  state.busy = true
+  render()
+  try {
+    const result = await app.callServerTool({
+      name: 'bark_delete_channel',
+      arguments: { channelId, range: state.range, status: state.status },
+    })
+    const sc = result?.structuredContent
+    if (sc?.ok && sc.snapshot) {
+      state.snapshot = sc.snapshot
+      if (state.editingChannel?.id === channelId) state.editingChannel = null
+      setFeedback('url', 'success', M().chDeleted)
+    }
+  } catch (err) {
+    setFeedback('url', 'error', err?.message || 'Error')
+  } finally {
+    state.busy = false
+    render()
+  }
+}
+
+async function updateSessionTracking(conversationId, patch) {
+  state.busy = true
+  render()
+  try {
+    const result = await app.callServerTool({
+      name: 'bark_set_session_tracking',
+      arguments: { conversationId, ...patch, range: state.range, status: state.status },
+    })
+    const sc = result?.structuredContent
+    if (sc?.ok && sc.snapshot) {
+      state.snapshot = sc.snapshot
+      setFeedback('overview', 'success', M().sessionUpdated)
+    } else {
+      setFeedback('overview', 'error', sc?.error || 'Error')
+    }
+  } catch (err) {
+    setFeedback('overview', 'error', err?.message || 'Error')
+  } finally {
+    state.busy = false
+    render()
+  }
+}
+
 async function sendTestOrCustom(payload = {}, feedbackArea = 'url') {
   state.busy = true
   setFeedback(feedbackArea, 'info', M().fbSending)
@@ -607,7 +1102,7 @@ async function sendTestOrCustom(payload = {}, feedbackArea = 'url') {
     const sc = result?.structuredContent
     if (sc?.snapshot) state.snapshot = sc.snapshot
     if (sc?.ok) {
-      setFeedback(feedbackArea, 'success', currentLang() === 'en' ? M().fbSent : (sc.message || M().fbSent))
+      setFeedback(feedbackArea, 'success', sc.message || M().fbSent)
     } else {
       setFeedback(feedbackArea, 'error', sc?.error || 'Error')
     }
@@ -656,6 +1151,29 @@ function bindEvents() {
 
   el('btn-quick-test').addEventListener('click', () => void sendTestOrCustom({}, 'overview'))
 
+  el('btn-expand-sessions').addEventListener('click', () => {
+    state.expandSessions = !state.expandSessions
+    renderSessions()
+  })
+
+  el('btn-clear-sessions').addEventListener('click', async () => {
+    state.busy = true
+    render()
+    try {
+      const res = await app.callServerTool({
+        name: 'bark_clear_sessions',
+        arguments: { range: state.range, status: state.status },
+      })
+      if (res?.structuredContent?.snapshot) {
+        state.snapshot = res.structuredContent.snapshot
+        setFeedback('overview', 'success', M().sessionsCleared)
+      }
+    } finally {
+      state.busy = false
+      render()
+    }
+  })
+
   el('history-search').addEventListener('input', (e) => {
     state.search = e.target.value
     renderHistory()
@@ -696,48 +1214,137 @@ function bindEvents() {
   })
 
   el('master-enabled').addEventListener('change', (e) => {
-    void savePatch({ enabled: e.target.checked }, 'url')
+    void savePatch({ enabled: e.target.checked }, 'tracking')
   })
 
-  const saveUrl = () => {
-    const input = el('bark-url-input')
-    const val = input.value.trim()
-    if (!val) {
-      setFeedback('url', 'error', M().fbUrlRequired)
-      return
-    }
-    input.value = ''
-    void savePatch({ barkUrl: val }, 'url')
+  el('tracking-default-new').addEventListener('change', (e) => {
+    void savePatch({ tracking: { defaultNewConversation: e.target.checked } }, 'tracking')
+  })
+
+  el('btn-save-tracking').addEventListener('click', () => {
+    const sec = Number(el('tracking-fallback-sec').value.trim()) || 60
+    void savePatch(
+      {
+        tracking: {
+          defaultNewConversation: el('tracking-default-new').checked,
+          longTaskFallback: {
+            enabled: el('tracking-fallback-enabled').checked,
+            minDurationSec: Math.min(3600, Math.max(5, Math.round(sec))),
+            allowUrgent: el('tracking-fallback-urgent').checked,
+          },
+        },
+      },
+      'tracking',
+    )
+  })
+
+  // Quick-add preset buttons
+  for (const btn of document.querySelectorAll('[data-add-preset]')) {
+    btn.addEventListener('click', () => {
+      const presetKey = btn.dataset.addPreset
+      const presets = state.snapshot?.channelPresets || {}
+      const def = presets[presetKey] || { type: 'bark', maxBodyChars: null, levelOverride: '', events: null }
+      const isEn = currentLang() === 'en'
+      openChannelEditor({
+        isNew: true,
+        id: '',
+        name: isEn ? (def.nameEn || presetKey) : (def.nameZh || presetKey),
+        type: def.type || 'bark',
+        preset: presetKey,
+        enabled: true,
+        configured: def.type === 'macos',
+        urlMasked: '',
+        urlDraft: '',
+        secretConfigured: false,
+        secretMasked: '',
+        secretDraft: '',
+        maxBodyChars: def.maxBodyChars ?? null,
+        levelOverride: def.levelOverride || '',
+        group: '',
+        sound: '',
+        icon: '',
+        call: false,
+        respectQuietHours: true,
+        events: def.events ? { ...def.events } : null,
+      })
+    })
   }
 
-  el('btn-save-url').addEventListener('click', saveUrl)
-  el('bark-url-input').addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
-      e.preventDefault()
-      saveUrl()
+  // Channel editor interactive fields
+  el('ch-type').addEventListener('change', () => {
+    if (!state.editingChannel) return
+    const t = el('ch-type').value
+    state.editingChannel.type = t
+    if (t !== 'bark') state.editingChannel.preset = t
+    else if (!['iphone', 'apple_watch', 'ipad', 'mac', 'custom'].includes(state.editingChannel.preset)) {
+      state.editingChannel.preset = 'iphone'
     }
+    state.editingChannel.name = el('ch-name').value
+    state.editingChannel.urlDraft = el('ch-url').value
+    state.editingChannel.secretDraft = el('ch-secret').value
+    renderChannelEditor()
   })
 
-  el('btn-test-push').addEventListener('click', () => void sendTestOrCustom({}, 'url'))
-
-  el('btn-clear-url').addEventListener('click', async () => {
-    state.busy = true
-    render()
-    try {
-      const result = await app.callServerTool({
-        name: 'bark_clear_url',
-        arguments: { range: state.range, status: state.status },
-      })
-      if (result?.structuredContent?.snapshot) {
-        state.snapshot = result.structuredContent.snapshot
-        setFeedback('url', 'success', M().fbUrlCleared)
-      }
-    } catch (err) {
-      setFeedback('url', 'error', err?.message || 'Error')
-    } finally {
-      state.busy = false
-      render()
+  el('ch-preset').addEventListener('change', () => {
+    if (!state.editingChannel) return
+    const p = el('ch-preset').value
+    state.editingChannel.preset = p
+    const def = state.snapshot?.channelPresets?.[p]
+    if (def && state.editingChannel.isNew) {
+      state.editingChannel.maxBodyChars = def.maxBodyChars ?? null
+      state.editingChannel.levelOverride = def.levelOverride || ''
+      state.editingChannel.events = def.events ? { ...def.events } : null
     }
+    renderChannelEditor()
+  })
+
+  el('ch-custom-events-toggle').addEventListener('change', () => {
+    if (!state.editingChannel) return
+    if (el('ch-custom-events-toggle').checked) {
+      state.editingChannel.events = { ...(state.snapshot?.settings?.events || {}) }
+    } else {
+      state.editingChannel.events = null
+    }
+    state.editingChannel.name = el('ch-name').value
+    state.editingChannel.urlDraft = el('ch-url').value
+    state.editingChannel.secretDraft = el('ch-secret').value
+    renderChannelEditor()
+  })
+
+  el('btn-ch-cancel').addEventListener('click', closeChannelEditor)
+
+  el('btn-ch-save').addEventListener('click', () => {
+    const draft = state.editingChannel
+    if (!draft) return
+    const type = el('ch-type').value
+    const maxRaw = el('ch-max-chars').value.trim()
+    const maxBodyChars = maxRaw === '' ? null : Number(maxRaw)
+
+    const patch = {
+      name: el('ch-name').value.trim(),
+      type,
+      preset: type === 'bark' ? el('ch-preset').value : type,
+      enabled: draft.enabled !== false,
+      group: el('ch-group').value.trim(),
+      sound: el('ch-sound').value,
+      levelOverride: type === 'bark' ? el('ch-level').value : '',
+      icon: type === 'bark' ? el('ch-icon').value.trim() : '',
+      call: type === 'bark' ? el('ch-call').checked : false,
+      maxBodyChars: Number.isFinite(maxBodyChars) ? maxBodyChars : null,
+      respectQuietHours: el('ch-respect-quiet').checked,
+      events: el('ch-custom-events-toggle').checked ? draft.events : null,
+    }
+    if (!draft.isNew && draft.id) patch.id = draft.id
+    if (type !== 'macos') {
+      const urlVal = el('ch-url').value.trim()
+      if (urlVal) patch.url = urlVal
+    }
+    if (type === 'feishu' || type === 'webhook') {
+      const secVal = el('ch-secret').value.trim()
+      if (secVal) patch.secret = secVal
+    }
+
+    void saveChannelPatch(patch, true)
   })
 
   el('include-assistant-text').addEventListener('change', (e) => {
@@ -832,14 +1439,15 @@ function bindEvents() {
     }
     const title = el('custom-title').value.trim() || 'Antigravity'
     const level = el('custom-level').value
+    const channelId = el('custom-channel').value || undefined
     el('custom-body').value = ''
-    void sendTestOrCustom({ title, body, level }, 'custom')
+    void sendTestOrCustom({ title, body, level, channelId }, 'custom')
   })
 
   el('bark-repo-link').addEventListener('click', (e) => {
     e.preventDefault()
     if (app.getHostCapabilities()?.openLinks) {
-      void app.openLink({ url: 'https://github.com/Finb/Bark' })
+      void app.openLink({ url: 'https://github.com/pc439527/agy-bark' })
     }
   })
 }

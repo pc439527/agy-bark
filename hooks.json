@@ -1,5 +1,19 @@
 {
   "agy-bark-notify": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "node ./src/hook-entry.mjs",
+        "timeout": 5
+      }
+    ],
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "node ./src/hook-entry.mjs",
+        "timeout": 5
+      }
+    ],
     "Stop": [
       {
         "type": "command",

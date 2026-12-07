@@ -24,7 +24,7 @@ function writeHistoryAtomic(items, dataDir) {
   const file = historyFilePath(dataDir)
   const dir = path.dirname(file)
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
-  const tmp = `${file}.${process.pid}.${Date.now()}.tmp`
+  const tmp = `${file}.${process.pid}.${Date.now()}.${crypto.randomBytes(2).toString('hex')}.tmp`
   fs.writeFileSync(tmp, JSON.stringify(items), { mode: 0o600 })
   fs.renameSync(tmp, file)
   try {
@@ -36,18 +36,32 @@ function writeHistoryAtomic(items, dataDir) {
 
 export function appendHistoryEntry(entry, dataDir) {
   const list = loadHistory(dataDir)
+  const deliveries = Array.isArray(entry.deliveries)
+    ? entry.deliveries.map((d) => ({
+        channelId: String(d.channelId || ''),
+        channelName: String(d.channelName || d.channelId || 'Bark'),
+        type: String(d.type || 'bark'),
+        ok: Boolean(d.ok),
+        latencyMs: Number.isFinite(d.latencyMs) ? Math.max(0, Math.round(d.latencyMs)) : 0,
+        message: String(d.message || ''),
+      }))
+    : []
+
   const record = {
     id: entry.id || crypto.randomBytes(6).toString('hex'),
     timestamp: entry.timestamp || new Date().toISOString(),
     ok: Boolean(entry.ok),
     event: entry.event || 'manual',
     workspace: entry.workspace || entry.title || 'Antigravity',
+    conversationId: typeof entry.conversationId === 'string' ? entry.conversationId : '',
     title: entry.title || 'Antigravity',
     bodyPreview: typeof entry.body === 'string' ? entry.body.slice(0, 300) : (entry.bodyPreview || ''),
     level: entry.level || 'active',
     group: entry.group || 'Antigravity',
     latencyMs: Number.isFinite(entry.latencyMs) ? Math.max(0, Math.round(entry.latencyMs)) : 0,
     message: entry.message || (entry.ok ? '送达成功' : '推送失败'),
+    deliveries,
+    channelSummary: typeof entry.channelSummary === 'string' ? entry.channelSummary : '',
   }
 
   list.push(record)
@@ -155,7 +169,7 @@ export function buildDashboardStats(entries, { range = 'today', status = 'all', 
     sparkLatencyCount[idx] > 0 ? Math.round(sum / sparkLatencyCount[idx]) : 0,
   )
 
-  // Heatmap: 48 columns (every 30 mins for today, or 48 time slices across range) x 6 intensity rows
+  // Heatmap: 48 columns
   const heatCols = 48
   const heatAll = new Array(heatCols).fill(0)
   const heatOk = new Array(heatCols).fill(0)
@@ -171,7 +185,7 @@ export function buildDashboardStats(entries, { range = 'today', status = 'all', 
     else heatFail[col] += 1
   }
 
-  // Event health timeline (top active event types, 28 slots each)
+  // Event health timeline
   const timelineSlots = 28
   const byEventMap = new Map()
   for (const item of inRange) {
@@ -184,7 +198,7 @@ export function buildDashboardStats(entries, { range = 'today', status = 'all', 
     .sort((a, b) => b[1].length - a[1].length)
     .slice(0, 6)
     .map(([key, list]) => {
-      const slots = new Array(timelineSlots).fill(null) // null | 'ok' | 'fail' | 'mixed'
+      const slots = new Array(timelineSlots).fill(null)
       for (const item of list) {
         const ts = Date.parse(item.timestamp)
         const sIdx = Math.min(
@@ -206,7 +220,7 @@ export function buildDashboardStats(entries, { range = 'today', status = 'all', 
       }
     })
 
-  // Distributions for donut charts
+  // Distributions
   const eventDistribution = [...byEventMap.entries()]
     .map(([key, list]) => ({
       key,
@@ -227,6 +241,32 @@ export function buildDashboardStats(entries, { range = 'today', status = 'all', 
       label: ws,
       count,
       pct: total > 0 ? Math.round((count / total) * 1000) / 10 : 0,
+    }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 6)
+
+  const byChannelMap = new Map()
+  let totalChannelDeliveries = 0
+  for (const item of inRange) {
+    if (Array.isArray(item.deliveries) && item.deliveries.length > 0) {
+      for (const d of item.deliveries) {
+        const key = d.channelName || d.channelId || d.type || 'Bark'
+        const cur = byChannelMap.get(key) || { count: 0, ok: 0, type: d.type || 'bark' }
+        cur.count += 1
+        if (d.ok) cur.ok += 1
+        byChannelMap.set(key, cur)
+        totalChannelDeliveries += 1
+      }
+    }
+  }
+  const channelDistribution = [...byChannelMap.entries()]
+    .map(([label, stat]) => ({
+      key: label,
+      label,
+      type: stat.type,
+      count: stat.count,
+      okRate: stat.count > 0 ? Math.round((stat.ok / stat.count) * 100) : 100,
+      pct: totalChannelDeliveries > 0 ? Math.round((stat.count / totalChannelDeliveries) * 1000) / 10 : 0,
     }))
     .sort((a, b) => b.count - a.count)
     .slice(0, 6)
@@ -255,6 +295,7 @@ export function buildDashboardStats(entries, { range = 'today', status = 'all', 
     eventTimelines,
     eventDistribution,
     workspaceDistribution,
+    channelDistribution,
     recent: [...inRange].reverse().slice(0, 100),
   }
 }

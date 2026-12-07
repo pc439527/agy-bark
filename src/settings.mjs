@@ -1,11 +1,17 @@
+import crypto from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
 import { normalizeAiBaseUrl } from './summarizer.mjs'
 
+export const SCHEMA_VERSION = 2
 export const MIN_BODY_CHARS = 1
 export const MAX_BODY_CHARS = 4000
+export const MAX_CHANNELS = 20
+
+export const CHANNEL_TYPES = ['bark', 'feishu', 'wecom', 'webhook', 'macos']
+export const CHANNEL_LEVELS = ['', 'active', 'timeSensitive', 'passive', 'critical']
 
 export const DEFAULT_EVENTS = {
   completed: true,
@@ -16,6 +22,101 @@ export const DEFAULT_EVENTS = {
   question: true,
   planReview: true,
   stepCompleted: true,
+}
+
+export const APPLE_WATCH_DEFAULT_EVENTS = {
+  completed: true,
+  error: true,
+  blocked: true,
+  aborted: false,
+  maxLimits: true,
+  question: true,
+  planReview: true,
+  stepCompleted: false,
+}
+
+export const CHANNEL_PRESETS = {
+  iphone: {
+    id: 'iphone',
+    type: 'bark',
+    nameZh: 'iPhone (Bark)',
+    nameEn: 'iPhone (Bark)',
+    maxBodyChars: null,
+    levelOverride: '',
+    events: null,
+  },
+  apple_watch: {
+    id: 'apple_watch',
+    type: 'bark',
+    nameZh: 'Apple Watch (Bark 极简提醒)',
+    nameEn: 'Apple Watch (Bark Compact)',
+    maxBodyChars: 60,
+    levelOverride: 'timeSensitive',
+    events: { ...APPLE_WATCH_DEFAULT_EVENTS },
+  },
+  ipad: {
+    id: 'ipad',
+    type: 'bark',
+    nameZh: 'iPad (Bark)',
+    nameEn: 'iPad (Bark)',
+    maxBodyChars: null,
+    levelOverride: '',
+    events: null,
+  },
+  mac: {
+    id: 'mac',
+    type: 'bark',
+    nameZh: 'Mac (Bark)',
+    nameEn: 'Mac (Bark)',
+    maxBodyChars: null,
+    levelOverride: '',
+    events: null,
+  },
+  feishu: {
+    id: 'feishu',
+    type: 'feishu',
+    nameZh: '飞书群机器人',
+    nameEn: 'Feishu / Lark Bot',
+    maxBodyChars: 400,
+    levelOverride: '',
+    events: null,
+  },
+  wecom: {
+    id: 'wecom',
+    type: 'wecom',
+    nameZh: '企业微信机器人',
+    nameEn: 'WeCom Bot',
+    maxBodyChars: 400,
+    levelOverride: '',
+    events: null,
+  },
+  webhook: {
+    id: 'webhook',
+    type: 'webhook',
+    nameZh: '通用 Webhook',
+    nameEn: 'Custom Webhook',
+    maxBodyChars: null,
+    levelOverride: '',
+    events: null,
+  },
+  macos: {
+    id: 'macos',
+    type: 'macos',
+    nameZh: 'macOS 本地通知',
+    nameEn: 'macOS Notification',
+    maxBodyChars: 120,
+    levelOverride: '',
+    events: null,
+  },
+  custom: {
+    id: 'custom',
+    type: 'bark',
+    nameZh: '自定义 Bark 通道',
+    nameEn: 'Custom Bark Channel',
+    maxBodyChars: null,
+    levelOverride: '',
+    events: null,
+  },
 }
 
 export const DEFAULT_QUIET_HOURS = {
@@ -33,10 +134,21 @@ export const DEFAULT_AI_SUMMARY = {
   timeoutMs: 4500,
 }
 
+export const DEFAULT_TRACKING = {
+  defaultNewConversation: true,
+  longTaskFallback: {
+    enabled: true,
+    minDurationSec: 60,
+    allowUrgent: true,
+  },
+}
+
 export const DEFAULT_SETTINGS = {
+  schemaVersion: SCHEMA_VERSION,
   enabled: true,
   language: 'auto',
   barkUrl: '',
+  channels: [],
   events: { ...DEFAULT_EVENTS },
   includeAssistantText: true,
   maxBodyChars: 160,
@@ -44,6 +156,10 @@ export const DEFAULT_SETTINGS = {
   sound: '',
   quietHours: { ...DEFAULT_QUIET_HOURS },
   aiSummary: { ...DEFAULT_AI_SUMMARY },
+  tracking: {
+    defaultNewConversation: DEFAULT_TRACKING.defaultNewConversation,
+    longTaskFallback: { ...DEFAULT_TRACKING.longTaskFallback },
+  },
 }
 
 export const EVENT_META = {
@@ -194,6 +310,37 @@ export function sanitizeBarkUrl(input) {
   return parsed.toString().replace(/\/+$/, '')
 }
 
+/**
+ * Normalize a general HTTP(S) webhook URL (preserving query strings such as WeCom `?key=...`).
+ */
+export function sanitizeHttpUrl(input) {
+  if (typeof input !== 'string') return ''
+  let value = input.trim()
+  if (value.length === 0) return ''
+
+  const embedded = value.match(/https?:\/\/[^\s'"`<>\\]+/i)
+  if (embedded !== null && embedded[0].length < value.length) {
+    value = embedded[0]
+  }
+
+  let parsed
+  try {
+    parsed = new URL(value)
+  } catch {
+    return ''
+  }
+
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return ''
+  parsed.hash = ''
+  return parsed.toString()
+}
+
+export function sanitizeChannelUrl(type, input) {
+  if (type === 'macos') return ''
+  if (type === 'bark') return sanitizeBarkUrl(input)
+  return sanitizeHttpUrl(input)
+}
+
 export function maskBarkUrl(url) {
   const normalized = sanitizeBarkUrl(url)
   if (normalized.length === 0) {
@@ -203,6 +350,26 @@ export function maskBarkUrl(url) {
     configured: true,
     masked: `••••••••${normalized.slice(-4)}`,
   }
+}
+
+export function maskChannelUrl(type, url) {
+  if (type === 'macos') {
+    return { configured: true, masked: 'macOS Notification Center' }
+  }
+  const normalized = sanitizeChannelUrl(type, url)
+  if (normalized.length === 0) {
+    return { configured: false, masked: '' }
+  }
+  return {
+    configured: true,
+    masked: `••••••••${normalized.slice(-4)}`,
+  }
+}
+
+export function isChannelConfigured(channel) {
+  if (!channel || typeof channel !== 'object') return false
+  if (channel.type === 'macos') return true
+  return sanitizeChannelUrl(channel.type, channel.url).length > 0
 }
 
 export function resolveDataDir(explicitDir) {
@@ -286,6 +453,128 @@ export function normalizeAiSummary(raw) {
   }
 }
 
+export function normalizeTracking(raw) {
+  const src = raw && typeof raw === 'object' ? raw : {}
+  const fb = src.longTaskFallback && typeof src.longTaskFallback === 'object' ? src.longTaskFallback : {}
+  const durRaw = Number(fb.minDurationSec)
+  const minDurationSec = Number.isFinite(durRaw)
+    ? Math.min(3600, Math.max(5, Math.round(durRaw)))
+    : DEFAULT_TRACKING.longTaskFallback.minDurationSec
+
+  return {
+    defaultNewConversation:
+      typeof src.defaultNewConversation === 'boolean'
+        ? src.defaultNewConversation
+        : DEFAULT_TRACKING.defaultNewConversation,
+    longTaskFallback: {
+      enabled:
+        typeof fb.enabled === 'boolean'
+          ? fb.enabled
+          : DEFAULT_TRACKING.longTaskFallback.enabled,
+      minDurationSec,
+      allowUrgent:
+        typeof fb.allowUrgent === 'boolean'
+          ? fb.allowUrgent
+          : DEFAULT_TRACKING.longTaskFallback.allowUrgent,
+    },
+  }
+}
+
+function normalizeChannelEvents(rawEvents) {
+  if (rawEvents === null || rawEvents === undefined) return null
+  if (typeof rawEvents !== 'object') return null
+  const out = {}
+  let hasAny = false
+  for (const key of EVENT_KEYS) {
+    if (typeof rawEvents[key] === 'boolean') {
+      out[key] = rawEvents[key]
+      hasAny = true
+    } else {
+      out[key] = DEFAULT_EVENTS[key]
+    }
+  }
+  return hasAny ? out : null
+}
+
+export function generateChannelId() {
+  return `ch_${crypto.randomBytes(4).toString('hex')}`
+}
+
+export function normalizeChannel(raw, index = 0) {
+  const src = raw && typeof raw === 'object' ? raw : {}
+  const presetKey = typeof src.preset === 'string' && CHANNEL_PRESETS[src.preset] ? src.preset : ''
+  const presetDef = presetKey ? CHANNEL_PRESETS[presetKey] : null
+
+  const type = CHANNEL_TYPES.includes(src.type)
+    ? src.type
+    : presetDef?.type || 'bark'
+
+  const resolvedPreset = presetKey || (type === 'bark' ? 'iphone' : type)
+  const fallbackName =
+    CHANNEL_PRESETS[resolvedPreset]?.nameZh ||
+    (index === 0 ? '默认 Bark' : `通道 ${index + 1}`)
+
+  const id =
+    typeof src.id === 'string' && /^[a-zA-Z0-9_-]{2,48}$/.test(src.id.trim())
+      ? src.id.trim()
+      : generateChannelId()
+
+  const name =
+    typeof src.name === 'string' && src.name.trim().length > 0
+      ? src.name.trim().slice(0, 48)
+      : fallbackName
+
+  const url = sanitizeChannelUrl(type, typeof src.url === 'string' ? src.url : '')
+  const secret = typeof src.secret === 'string' ? src.secret.trim().slice(0, 256) : ''
+  const group = typeof src.group === 'string' ? src.group.trim().slice(0, 64) : ''
+  const sound = typeof src.sound === 'string' ? src.sound.trim().slice(0, 64) : ''
+  const levelOverride = CHANNEL_LEVELS.includes(src.levelOverride) ? src.levelOverride : ''
+  const call = Boolean(src.call)
+  const icon = typeof src.icon === 'string' ? sanitizeHttpUrl(src.icon) : ''
+
+  let maxBodyChars = null
+  if (src.maxBodyChars !== null && src.maxBodyChars !== undefined && src.maxBodyChars !== '') {
+    const parsed = Number(src.maxBodyChars)
+    if (Number.isFinite(parsed)) {
+      maxBodyChars = Math.min(MAX_BODY_CHARS, Math.max(MIN_BODY_CHARS, Math.round(parsed)))
+    }
+  }
+
+  return {
+    id,
+    name,
+    type,
+    preset: resolvedPreset,
+    enabled: typeof src.enabled === 'boolean' ? src.enabled : true,
+    url,
+    secret,
+    group,
+    sound,
+    levelOverride,
+    call,
+    icon,
+    maxBodyChars,
+    events: normalizeChannelEvents(src.events),
+    respectQuietHours: typeof src.respectQuietHours === 'boolean' ? src.respectQuietHours : true,
+  }
+}
+
+export function getPrimaryBarkUrl(channels = []) {
+  const barkChannels = channels.filter((c) => c.type === 'bark' && c.url.length > 0)
+  const enabledFirst = barkChannels.find((c) => c.enabled)
+  return (enabledFirst || barkChannels[0])?.url || ''
+}
+
+export function getActiveChannels(settings, { channelIds = null } = {}) {
+  const list = Array.isArray(settings?.channels) ? settings.channels : []
+  const allowedSet = Array.isArray(channelIds) && channelIds.length > 0 ? new Set(channelIds) : null
+  return list.filter((ch) => {
+    if (!ch.enabled || !isChannelConfigured(ch)) return false
+    if (allowedSet && !allowedSet.has(ch.id)) return false
+    return true
+  })
+}
+
 export function normalizeSettings(raw) {
   const src = raw && typeof raw === 'object' ? raw : {}
   const rawEvents = src.events && typeof src.events === 'object' ? src.events : {}
@@ -303,10 +592,45 @@ export function normalizeSettings(raw) {
     ? src.language
     : DEFAULT_SETTINGS.language
 
+  const legacyBarkUrl = typeof src.barkUrl === 'string' ? sanitizeBarkUrl(src.barkUrl) : ''
+  let channels = []
+
+  if (Array.isArray(src.channels)) {
+    const seenIds = new Set()
+    for (let i = 0; i < src.channels.length && channels.length < MAX_CHANNELS; i += 1) {
+      const ch = normalizeChannel(src.channels[i], i)
+      if (seenIds.has(ch.id)) {
+        ch.id = generateChannelId()
+      }
+      seenIds.add(ch.id)
+      channels.push(ch)
+    }
+  } else if (legacyBarkUrl.length > 0) {
+    // Auto-migrate v0.4.0 single barkUrl into v2 channels[]
+    channels = [
+      normalizeChannel(
+        {
+          id: 'ch_default',
+          name: 'iPhone (Bark)',
+          type: 'bark',
+          preset: 'iphone',
+          enabled: true,
+          url: legacyBarkUrl,
+          respectQuietHours: true,
+        },
+        0,
+      ),
+    ]
+  }
+
+  const primaryBarkUrl = getPrimaryBarkUrl(channels) || (Array.isArray(src.channels) ? '' : legacyBarkUrl)
+
   return {
+    schemaVersion: SCHEMA_VERSION,
     enabled: typeof src.enabled === 'boolean' ? src.enabled : DEFAULT_SETTINGS.enabled,
     language,
-    barkUrl: typeof src.barkUrl === 'string' ? sanitizeBarkUrl(src.barkUrl) : '',
+    barkUrl: primaryBarkUrl,
+    channels,
     events,
     includeAssistantText:
       typeof src.includeAssistantText === 'boolean'
@@ -320,6 +644,7 @@ export function normalizeSettings(raw) {
     sound: typeof src.sound === 'string' ? src.sound.trim().slice(0, 64) : '',
     quietHours: normalizeQuietHours(src.quietHours),
     aiSummary: normalizeAiSummary(src.aiSummary),
+    tracking: normalizeTracking(src.tracking),
   }
 }
 
@@ -333,10 +658,10 @@ export function loadSettings(dataDir) {
   }
 }
 
-function writeJsonAtomic(filePath, data, mode = 0o600) {
+export function writeJsonAtomic(filePath, data, mode = 0o600) {
   const dir = path.dirname(filePath)
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
-  const tmpPath = `${filePath}.${process.pid}.${Date.now()}.tmp`
+  const tmpPath = `${filePath}.${process.pid}.${Date.now()}.${crypto.randomBytes(2).toString('hex')}.tmp`
   fs.writeFileSync(tmpPath, `${JSON.stringify(data, null, 2)}\n`, { mode })
   fs.renameSync(tmpPath, filePath)
   try {
@@ -351,6 +676,14 @@ export function saveSettingsPatch(patch, dataDir) {
   const next = {
     ...current,
     events: { ...current.events },
+    channels: current.channels.map((ch) => ({
+      ...ch,
+      events: ch.events ? { ...ch.events } : null,
+    })),
+    tracking: {
+      defaultNewConversation: current.tracking.defaultNewConversation,
+      longTaskFallback: { ...current.tracking.longTaskFallback },
+    },
   }
 
   if (typeof patch.enabled === 'boolean') next.enabled = patch.enabled
@@ -387,6 +720,19 @@ export function saveSettingsPatch(patch, dataDir) {
       ...patch.quietHours,
     })
   }
+  if (patch.tracking && typeof patch.tracking === 'object') {
+    const mergedFb = {
+      ...current.tracking.longTaskFallback,
+      ...(patch.tracking.longTaskFallback && typeof patch.tracking.longTaskFallback === 'object'
+        ? patch.tracking.longTaskFallback
+        : {}),
+    }
+    next.tracking = normalizeTracking({
+      ...current.tracking,
+      ...patch.tracking,
+      longTaskFallback: mergedFb,
+    })
+  }
   if (patch.aiSummary && typeof patch.aiSummary === 'object') {
     const mergedAi = { ...current.aiSummary }
     if (typeof patch.aiSummary.enabled === 'boolean') mergedAi.enabled = patch.aiSummary.enabled
@@ -408,19 +754,159 @@ export function saveSettingsPatch(patch, dataDir) {
     }
     next.aiSummary = normalizeAiSummary(mergedAi)
   }
+  if (Array.isArray(patch.channels)) {
+    next.channels = patch.channels.map((ch, idx) => normalizeChannel(ch, idx))
+  }
   if (patch.barkUrl !== undefined) {
     if (patch.barkUrl === '') {
+      const idx = next.channels.findIndex((c) => c.id === 'ch_default' || c.type === 'bark')
+      if (idx >= 0) {
+        next.channels[idx] = { ...next.channels[idx], url: '' }
+      }
       next.barkUrl = ''
     } else {
       const normalized = sanitizeBarkUrl(patch.barkUrl)
       if (normalized.length === 0) {
         throw new Error('Bark 推送地址无效，请填写 http(s) 基础地址（如 https://api.day.app/你的key）或直接粘贴 curl 示例')
       }
+      const idx = next.channels.findIndex((c) => c.id === 'ch_default' || c.type === 'bark')
+      if (idx >= 0) {
+        next.channels[idx] = { ...next.channels[idx], url: normalized }
+      } else {
+        next.channels.unshift(
+          normalizeChannel(
+            {
+              id: 'ch_default',
+              name: 'iPhone (Bark)',
+              type: 'bark',
+              preset: 'iphone',
+              enabled: true,
+              url: normalized,
+              respectQuietHours: true,
+            },
+            0,
+          ),
+        )
+      }
       next.barkUrl = normalized
     }
   }
 
   const finalSettings = normalizeSettings(next)
+  writeJsonAtomic(settingsFilePath(dataDir), finalSettings, 0o600)
+  return finalSettings
+}
+
+/**
+ * Create or update a single notification channel.
+ * Preserves existing url/secret when omitted from patch so UI edits never overwrite secrets.
+ */
+export function upsertChannel(channelPatch, dataDir) {
+  if (!channelPatch || typeof channelPatch !== 'object') {
+    throw new Error('无效的通道配置')
+  }
+  const current = loadSettings(dataDir)
+  const channels = current.channels.map((ch) => ({
+    ...ch,
+    events: ch.events ? { ...ch.events } : null,
+  }))
+
+  const existingIdx =
+    typeof channelPatch.id === 'string' && channelPatch.id.trim().length > 0
+      ? channels.findIndex((c) => c.id === channelPatch.id.trim())
+      : -1
+
+  if (existingIdx < 0 && channels.length >= MAX_CHANNELS) {
+    throw new Error(`最多支持配置 ${MAX_CHANNELS} 个通道`)
+  }
+
+  const existing = existingIdx >= 0 ? channels[existingIdx] : null
+  const presetKey =
+    typeof channelPatch.preset === 'string' && CHANNEL_PRESETS[channelPatch.preset]
+      ? channelPatch.preset
+      : existing?.preset || ''
+  const presetDef = presetKey ? CHANNEL_PRESETS[presetKey] : null
+
+  const targetType = CHANNEL_TYPES.includes(channelPatch.type)
+    ? channelPatch.type
+    : existing?.type || presetDef?.type || 'bark'
+
+  // Validate URL when explicitly provided and non-empty
+  let resolvedUrl = existing ? existing.url : ''
+  if (targetType === 'macos') {
+    resolvedUrl = ''
+  } else if (typeof channelPatch.url === 'string') {
+    const trimmed = channelPatch.url.trim()
+    if (trimmed.length === 0) {
+      if (channelPatch.clearUrl) {
+        resolvedUrl = ''
+      }
+      // If editing an existing channel and url input left empty, keep existing secret URL
+    } else {
+      const sanitized = sanitizeChannelUrl(targetType, trimmed)
+      if (!sanitized) {
+        throw new Error(
+          targetType === 'bark'
+            ? 'Bark 推送地址无效，请填写 http(s) 基础地址（如 https://api.day.app/你的key）或直接粘贴 curl 示例'
+            : '推送 Webhook 地址无效，请填写合法的 http(s) URL',
+        )
+      }
+      resolvedUrl = sanitized
+    }
+  }
+
+  if (!existing && targetType !== 'macos' && resolvedUrl.length === 0) {
+    throw new Error(targetType === 'bark' ? '请填写 Bark 推送地址' : '请填写推送 Webhook 地址')
+  }
+
+  let resolvedSecret = existing ? existing.secret : ''
+  if (channelPatch.clearSecret) {
+    resolvedSecret = ''
+  } else if (typeof channelPatch.secret === 'string' && channelPatch.secret.trim().length > 0) {
+    resolvedSecret = channelPatch.secret.trim().slice(0, 256)
+  }
+
+  const merged = {
+    ...(existing || {}),
+    ...(presetDef && !existing
+      ? {
+          maxBodyChars: presetDef.maxBodyChars,
+          levelOverride: presetDef.levelOverride,
+          events: presetDef.events ? { ...presetDef.events } : null,
+        }
+      : {}),
+    ...channelPatch,
+    id: existing ? existing.id : (typeof channelPatch.id === 'string' && channelPatch.id.trim() ? channelPatch.id.trim() : generateChannelId()),
+    type: targetType,
+    preset: presetKey || (targetType === 'bark' ? 'iphone' : targetType),
+    url: resolvedUrl,
+    secret: resolvedSecret,
+  }
+
+  // Handle explicit events reset to null (inherit global)
+  if (channelPatch.events === null) {
+    merged.events = null
+  }
+  if (channelPatch.maxBodyChars === null || channelPatch.maxBodyChars === '') {
+    merged.maxBodyChars = null
+  }
+
+  const normalized = normalizeChannel(merged, existingIdx >= 0 ? existingIdx : channels.length)
+  if (existingIdx >= 0) {
+    channels[existingIdx] = normalized
+  } else {
+    channels.push(normalized)
+  }
+
+  const finalSettings = normalizeSettings({ ...current, channels })
+  writeJsonAtomic(settingsFilePath(dataDir), finalSettings, 0o600)
+  return { settings: finalSettings, channel: normalized }
+}
+
+export function deleteChannel(channelId, dataDir) {
+  const current = loadSettings(dataDir)
+  const channels = current.channels.filter((c) => c.id !== channelId)
+  const finalSettings = normalizeSettings({ ...current, channels })
   writeJsonAtomic(settingsFilePath(dataDir), finalSettings, 0o600)
   return finalSettings
 }
@@ -454,12 +940,46 @@ export function recordPushStatus(entry, dataDir) {
   }
 }
 
+export function toPublicChannel(ch) {
+  const urlMask = maskChannelUrl(ch.type, ch.url)
+  const secretMask = maskSecret(ch.secret || '')
+  return {
+    id: ch.id,
+    name: ch.name,
+    type: ch.type,
+    preset: ch.preset,
+    enabled: ch.enabled,
+    configured: urlMask.configured,
+    urlMasked: urlMask.masked,
+    secretConfigured: secretMask.configured,
+    secretMasked: secretMask.masked,
+    group: ch.group,
+    sound: ch.sound,
+    levelOverride: ch.levelOverride,
+    call: ch.call,
+    icon: ch.icon,
+    maxBodyChars: ch.maxBodyChars,
+    events: ch.events ? { ...ch.events } : null,
+    respectQuietHours: ch.respectQuietHours,
+  }
+}
+
 export function toPublicSnapshot(settings, dataDir) {
   const { configured, masked } = maskBarkUrl(settings.barkUrl)
   const aiKeyMask = maskSecret(settings.aiSummary?.apiKey || '')
+  const publicChannels = (settings.channels || []).map(toPublicChannel)
+  const configuredChannels = publicChannels.filter((c) => c.configured)
+  const enabledChannelCount = configuredChannels.filter((c) => c.enabled).length
+
   return {
-    urlConfigured: configured,
-    urlMasked: masked,
+    schemaVersion: SCHEMA_VERSION,
+    urlConfigured: configured || configuredChannels.length > 0,
+    urlMasked: masked || configuredChannels[0]?.urlMasked || '',
+    hasAnyChannel: configuredChannels.length > 0,
+    enabledChannelCount,
+    channels: publicChannels,
+    channelPresets: CHANNEL_PRESETS,
+    platform: process.platform,
     aiKeyConfigured: aiKeyMask.configured,
     aiKeyMasked: aiKeyMask.masked,
     settings: {
@@ -471,6 +991,14 @@ export function toPublicSnapshot(settings, dataDir) {
       group: settings.group,
       sound: settings.sound,
       quietHours: { ...settings.quietHours },
+      tracking: {
+        defaultNewConversation: Boolean(settings.tracking?.defaultNewConversation ?? true),
+        longTaskFallback: {
+          enabled: Boolean(settings.tracking?.longTaskFallback?.enabled ?? true),
+          minDurationSec: settings.tracking?.longTaskFallback?.minDurationSec || 60,
+          allowUrgent: Boolean(settings.tracking?.longTaskFallback?.allowUrgent ?? true),
+        },
+      },
       aiSummary: {
         enabled: Boolean(settings.aiSummary?.enabled),
         baseUrl: settings.aiSummary?.baseUrl || DEFAULT_AI_SUMMARY.baseUrl,

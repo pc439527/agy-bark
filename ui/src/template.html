@@ -700,6 +700,194 @@
       text-decoration: none;
     }
     .footer a:hover { color: var(--text-1); text-decoration: underline; }
+
+    /* Active Conversations Tracking */
+    .session-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .session-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: var(--bg-page);
+      border: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .session-left {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+      flex: 1;
+    }
+    .bell-toggle {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-elev);
+      color: var(--text-3);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: all 0.14s ease;
+    }
+    .bell-toggle.on {
+      background: var(--ok-bg);
+      border-color: rgba(52, 211, 153, 0.35);
+      color: var(--ok);
+    }
+    .bell-toggle:hover:not(:disabled) { filter: brightness(1.15); }
+    .bell-toggle:disabled { opacity: 0.5; cursor: wait; }
+    .session-info {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .session-title-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+    .session-title {
+      font-weight: 500;
+      font-size: 12.5px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 340px;
+    }
+    .session-meta {
+      font-size: 11px;
+      color: var(--text-3);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .session-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .running-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: var(--ok);
+      display: inline-block;
+      box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.2);
+    }
+
+    /* Multi-channel Cards & Editor */
+    .preset-strip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .preset-chip {
+      padding: 4px 9px;
+      border-radius: 8px;
+      border: 1px dashed var(--border-strong);
+      background: var(--bg-page);
+      color: var(--text-1);
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .preset-chip:hover:not(:disabled) {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .channel-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .channel-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--bg-page);
+      border: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .channel-main {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+      flex: 1;
+    }
+    .channel-head {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .channel-name {
+      font-weight: 600;
+      font-size: 13px;
+    }
+    .channel-sub {
+      font-size: 11.5px;
+      color: var(--text-2);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .channel-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .channel-editor {
+      padding: 12px;
+      border-radius: 10px;
+      background: var(--bg-elev);
+      border: 1px solid var(--border-strong);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .ch-events-mini {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 6px;
+    }
+    .ch-event-chip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 8px;
+      border-radius: 8px;
+      background: var(--bg-page);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .delivery-badges {
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+      margin-top: 2px;
+    }
   </style>
 </head>
 <body>
@@ -758,6 +946,21 @@
         </div>
 
         <div id="overview-feedback" class="feedback hidden" role="status"></div>
+
+        <!-- Active Conversations Tracking -->
+        <div class="card">
+          <div class="card-head">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <h2 class="card-title-strong" data-i18n="sessionsTitle">活跃对话跟踪</h2>
+              <span id="sessions-mode-badge" class="pill pill-info">新对话默认开启</span>
+            </div>
+            <button id="btn-clear-sessions" class="btn btn-sm" data-i18n="sessionsClearBtn" type="button">清理未固定</button>
+          </div>
+          <div id="sessions-list" class="session-list"></div>
+          <div id="sessions-expand-wrap" class="hidden" style="display:flex;justify-content:center;">
+            <button id="btn-expand-sessions" class="btn btn-sm" type="button"></button>
+          </div>
+        </div>
 
         <!-- 3 KPI Cards -->
         <div class="kpi-grid">
@@ -899,19 +1102,165 @@
           </label>
         </div>
 
+        <!-- Per-Conversation Default Policy & Fallback -->
         <div class="card">
           <div class="card-head">
-            <h2 class="card-title-strong" data-i18n="barkChannelTitle">Bark 推送渠道</h2>
-            <span id="url-config-badge" class="pill pill-warn">未配置</span>
+            <h2 class="card-title-strong" data-i18n="trackingTitle">新对话通知策略与兜底</h2>
           </div>
-          <div class="input-row">
-            <input id="bark-url-input" type="password" autocomplete="off" spellcheck="false" />
-            <button id="btn-save-url" class="btn btn-primary" data-i18n="saveUrlBtn" type="button">保存地址</button>
-            <button id="btn-test-push" class="btn" data-i18n="testPushBtn" type="button">测试推送</button>
-            <button id="btn-clear-url" class="btn" data-i18n="clearBtn" type="button">清除</button>
+          <label class="switch-row">
+            <div>
+              <div data-i18n="trackingDefaultTitle">新对话默认开启通知</div>
+              <div class="hint" data-i18n="trackingDefaultDesc">关闭后，新对话默认不打扰，可在「概览 → 活跃对话」或对话内联卡片中点 🔔 按需开启跟踪。</div>
+            </div>
+            <input id="tracking-default-new" type="checkbox" />
+          </label>
+          <div style="height:1px;background:var(--border);margin:2px 0;"></div>
+          <label class="switch-row">
+            <div>
+              <div data-i18n="fallbackEnableTitle">长任务 / 紧急事件自动兜底</div>
+              <div class="hint" data-i18n="fallbackEnableDesc">当新对话默认静默时，若本轮耗时超过阈值或遇到报错/提问/计划确认，仍自动推送提醒（已显式静音的对话除外）。</div>
+            </div>
+            <input id="tracking-fallback-enabled" type="checkbox" />
+          </label>
+          <div class="grid-3">
+            <div class="field">
+              <label for="tracking-fallback-sec" data-i18n="fallbackSecLabel">长任务超时阈值（秒）</label>
+              <input id="tracking-fallback-sec" type="number" min="5" max="3600" value="60" />
+            </div>
+            <div class="field" style="justify-content:flex-end;">
+              <label class="switch-row" style="padding:7px 0;">
+                <span data-i18n="fallbackUrgentLabel">紧急事件自动穿透兜底</span>
+                <input id="tracking-fallback-urgent" type="checkbox" />
+              </label>
+            </div>
+            <div class="field" style="justify-content:flex-end;">
+              <button id="btn-save-tracking" class="btn btn-primary btn-sm" data-i18n="trackingSaveBtn" type="button">保存跟踪策略</button>
+            </div>
           </div>
-          <p class="hint" data-i18n="barkUrlHint">
-            复制 iPhone Bark 基础地址（如 https://api.day.app/你的key），也支持直接粘贴 curl 示例。地址仅保存在本机 0600 配置文件中，永不回传前端或暴露给模型。
+          <div id="tracking-feedback" class="feedback hidden" role="status"></div>
+        </div>
+
+        <!-- Multi-Channel Manager -->
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title-strong" data-i18n="channelsTitle">多推送通道（多设备 / Apple Watch / 飞书 / 企微 / Webhook / macOS）</h2>
+            <span id="channels-count-badge" class="pill pill-warn">0 / 0</span>
+          </div>
+
+          <div class="preset-strip">
+            <span class="hint" data-i18n="chPresetAddLabel">快捷添加：</span>
+            <button class="preset-chip" data-add-preset="iphone" type="button">+ 📱 iPhone (Bark)</button>
+            <button class="preset-chip" data-add-preset="apple_watch" type="button">+ ⌚ Apple Watch</button>
+            <button class="preset-chip" data-add-preset="ipad" type="button">+ 📲 iPad / Mac</button>
+            <button class="preset-chip" data-add-preset="feishu" type="button">+ 🐦 飞书机器人</button>
+            <button class="preset-chip" data-add-preset="wecom" type="button">+ 💬 企业微信</button>
+            <button class="preset-chip" data-add-preset="webhook" type="button">+ 🔗 Webhook</button>
+            <button class="preset-chip" data-add-preset="macos" type="button">+ 🖥 macOS 通知</button>
+          </div>
+
+          <div id="channels-list" class="channel-list"></div>
+
+          <!-- Inline Channel Editor -->
+          <div id="channel-editor" class="channel-editor hidden">
+            <div class="card-head">
+              <strong id="ch-editor-title">新增推送通道</strong>
+              <span id="ch-editor-type-pill" class="pill pill-info">Bark</span>
+            </div>
+            <div class="grid-3">
+              <div class="field">
+                <label for="ch-name" data-i18n="chNameLabel">通道名称</label>
+                <input id="ch-name" type="text" maxlength="48" />
+              </div>
+              <div class="field">
+                <label for="ch-type" data-i18n="chTypeLabel">通道类型</label>
+                <select id="ch-type" class="field-input">
+                  <option value="bark">Bark</option>
+                  <option value="feishu">飞书 / Feishu</option>
+                  <option value="wecom">企业微信 / WeCom</option>
+                  <option value="webhook">Webhook</option>
+                  <option value="macos">macOS Notification</option>
+                </select>
+              </div>
+              <div class="field" id="ch-preset-field">
+                <label for="ch-preset" data-i18n="chPresetLabel">设备预设</label>
+                <select id="ch-preset" class="field-input">
+                  <option value="iphone">iPhone (Bark)</option>
+                  <option value="apple_watch">Apple Watch (极简)</option>
+                  <option value="ipad">iPad (Bark)</option>
+                  <option value="mac">Mac (Bark)</option>
+                  <option value="custom">Custom</option>
+                </select>
+              </div>
+            </div>
+
+            <div id="ch-url-wrap" class="field">
+              <label id="ch-url-label" for="ch-url">Bark 基础地址</label>
+              <input id="ch-url" type="password" autocomplete="off" spellcheck="false" />
+            </div>
+            <p id="ch-macos-note" class="hint hidden" data-i18n="chMacosNote"></p>
+
+            <div id="ch-secret-wrap" class="field hidden">
+              <label id="ch-secret-label" for="ch-secret">密钥（可选）</label>
+              <input id="ch-secret" type="password" autocomplete="off" spellcheck="false" />
+            </div>
+
+            <div class="grid-3">
+              <div class="field">
+                <label for="ch-max-chars" data-i18n="chMaxCharsLabel">通道字数上限（留空继承全局）</label>
+                <input id="ch-max-chars" type="number" min="1" max="4000" placeholder="如 Apple Watch: 60" />
+              </div>
+              <div class="field" id="ch-level-wrap">
+                <label for="ch-level" data-i18n="chLevelLabel">级别覆盖（留空跟随事件）</label>
+                <select id="ch-level" class="field-input">
+                  <option value="" data-i18n="chLevelInherit">跟随事件默认</option>
+                  <option value="active">active</option>
+                  <option value="timeSensitive">timeSensitive</option>
+                  <option value="critical">critical</option>
+                  <option value="passive">passive</option>
+                </select>
+              </div>
+              <div class="field" id="ch-sound-wrap">
+                <label for="ch-sound" data-i18n="chSoundLabel">提示音覆盖（留空继承全局）</label>
+                <select id="ch-sound" class="field-input"></select>
+              </div>
+            </div>
+
+            <div id="ch-bark-extra" class="grid-3">
+              <div class="field">
+                <label for="ch-group" data-i18n="chGroupLabel">分组覆盖（留空继承全局）</label>
+                <input id="ch-group" type="text" maxlength="64" placeholder="留空继承全局" />
+              </div>
+              <div class="field">
+                <label for="ch-icon" data-i18n="chIconLabel">Bark 图标 URL（可选）</label>
+                <input id="ch-icon" type="text" maxlength="512" placeholder="https://.../icon.png" />
+              </div>
+              <div class="field" style="justify-content:flex-end;">
+                <label class="switch-row" style="padding:7px 0;">
+                  <span data-i18n="chCallLabel">Bark 持续响铃（call=1）</span>
+                  <input id="ch-call" type="checkbox" />
+                </label>
+              </div>
+            </div>
+
+            <label class="switch-row">
+              <span data-i18n="chQuietLabel">遵守全局勿扰时段</span>
+              <input id="ch-respect-quiet" type="checkbox" checked />
+            </label>
+
+            <label class="switch-row">
+              <span data-i18n="chCustomEventsLabel">为此通道单独指定触发事件（否则跟随全局规则）</span>
+              <input id="ch-custom-events-toggle" type="checkbox" />
+            </label>
+            <div id="ch-events-grid" class="ch-events-mini hidden"></div>
+
+            <div class="input-row">
+              <button id="btn-ch-save" class="btn btn-primary btn-sm" data-i18n="chSaveBtn" type="button">保存通道</button>
+              <button id="btn-ch-cancel" class="btn btn-sm" data-i18n="chCancelBtn" type="button">取消</button>
+            </div>
+          </div>
+
+          <p class="hint" data-i18n="channelsHint">
+            支持同时配置多台 iPhone / Apple Watch / iPad / 飞书 / 企业微信 / Webhook 与 macOS 本地通知，所有地址与密钥仅保存在本机 0600 配置文件中，永不暴露给模型。
           </p>
           <div id="url-feedback" class="feedback hidden" role="status"></div>
         </div>
@@ -984,9 +1333,11 @@
           </div>
           <div class="input-row">
             <input id="custom-title" type="text" placeholder="标题（默认 Antigravity）" />
+            <select id="custom-channel" class="field-input" style="max-width:190px;"></select>
             <select id="custom-level" class="field-input" style="max-width:170px;">
               <option value="active" data-i18n="levelActive">active（常规）</option>
               <option value="timeSensitive" data-i18n="levelUrgent">timeSensitive（时效）</option>
+              <option value="critical" data-i18n="levelCritical">critical（重要告警）</option>
               <option value="passive" data-i18n="levelPassive">passive（静默）</option>
             </select>
           </div>

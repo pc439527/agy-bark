@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { BarkSendError, sendBark } from './bark-client.mjs'
+import { dispatchToChannels } from './channels/dispatcher.mjs'
 import { appendHistoryEntry } from './history.mjs'
 import { loadSettings, recordPushStatus, resolveDataDir } from './settings.mjs'
 import { summarizeForNotification } from './summarizer.mjs'
@@ -17,7 +17,7 @@ async function main() {
 
   const dataDir = resolveDataDir()
   const settings = loadSettings(dataDir)
-  if (!settings.enabled || !settings.barkUrl) return
+  if (!settings.enabled) return
 
   let finalBody = payload.body
   let usedAi = false
@@ -39,68 +39,59 @@ async function main() {
     }
   }
 
-  const startedAt = Date.now()
-  try {
-    await sendBark(settings.barkUrl, {
+  const dispatchResult = await dispatchToChannels(
+    settings,
+    {
       title: payload.title,
       subtitle: payload.subtitle,
       body: finalBody,
+      event: payload.event || 'hook',
+      eventLabel: payload.eventLabel || payload.subtitle,
+      workspace: payload.workspace || payload.title,
+      conversationId: payload.conversationId || '',
       group: payload.group,
       level: payload.level,
       sound: payload.sound,
-    })
-    const latencyMs = Date.now() - startedAt
-    const msg = usedAi ? `送达成功 · AI 摘要 (${latencyMs}ms)` : `送达成功 (${latencyMs}ms)`
-    recordPushStatus(
-      {
-        ok: true,
-        event: payload.event || 'hook',
-        title: payload.title,
-        message: msg,
-      },
-      dataDir,
-    )
-    appendHistoryEntry(
-      {
-        ok: true,
-        event: payload.event || 'hook',
-        workspace: payload.workspace || payload.title,
-        title: payload.subtitle ? `${payload.title} · ${payload.subtitle}` : payload.title,
-        body: finalBody,
-        level: payload.level,
-        group: payload.group,
-        latencyMs,
-        message: usedAi ? '送达成功 · AI 摘要' : '送达成功',
-      },
-      dataDir,
-    )
-  } catch (error) {
-    const latencyMs = Date.now() - startedAt
-    const message = error instanceof BarkSendError ? error.message : '推送失败'
-    recordPushStatus(
-      {
-        ok: false,
-        event: payload.event || 'hook',
-        title: payload.title,
-        message,
-      },
-      dataDir,
-    )
-    appendHistoryEntry(
-      {
-        ok: false,
-        event: payload.event || 'hook',
-        workspace: payload.workspace || payload.title,
-        title: payload.subtitle ? `${payload.title} · ${payload.subtitle}` : payload.title,
-        body: finalBody,
-        level: payload.level,
-        group: payload.group,
-        latencyMs,
-        message,
-      },
-      dataDir,
-    )
-  }
+    },
+    {
+      eventFlag: payload.event || '',
+      eventLevel: payload.level || 'active',
+      channelIds: Array.isArray(payload.channelIds) ? payload.channelIds : null,
+    },
+  )
+
+  if (dispatchResult.sentCount === 0) return
+
+  const suffix = usedAi ? ' · AI 摘要' : ''
+  const statusMsg = `${dispatchResult.message}${suffix}`
+
+  recordPushStatus(
+    {
+      ok: dispatchResult.ok,
+      event: payload.event || 'hook',
+      title: payload.title,
+      message: statusMsg,
+    },
+    dataDir,
+  )
+
+  appendHistoryEntry(
+    {
+      ok: dispatchResult.ok,
+      event: payload.event || 'hook',
+      workspace: payload.workspace || payload.title,
+      conversationId: payload.conversationId || '',
+      title: payload.subtitle ? `${payload.title} · ${payload.subtitle}` : payload.title,
+      body: finalBody,
+      level: payload.level,
+      group: payload.group,
+      latencyMs: dispatchResult.latencyMs,
+      message: statusMsg,
+      deliveries: dispatchResult.deliveries,
+      channelSummary: dispatchResult.channelSummary,
+    },
+    dataDir,
+  )
 }
 
 void main()

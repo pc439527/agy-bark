@@ -46,7 +46,9 @@ Isolated Bark URL configuration (supports pasting `curl` snippets), content/soun
 
 ## Key Features
 
-- **Non-Blocking Lifecycle Hooks**: Synchronously checks settings & deduplication (<15ms) and spawns a detached background worker for HTTP delivery — never stalls the agent loop.
+- **Multi-Channel Concurrent Delivery (New in v0.5.0)**: Configure multiple Bark devices (iPhone / iPad / Mac), an **Apple Watch compact preset** (60-char truncation + `timeSensitive` + filtered step noise), **Feishu / Lark bots** (with optional HMAC signing), **WeCom bots**, **custom Webhooks** (with Bearer Token), and **native macOS notifications** — each with independent event overrides, length limits, and quiet-hours policies.
+- **Per-Conversation Tracking & Long-Task Fallback (New in v0.5.0)**: Toggle whether new conversations notify by default; click 🔔/🔕 in the Notification Center's **Active Conversation Tracking** list or render the inline `toggle_conversation_notify` widget inside any chat to control tracking and target channels per conversation, with configurable long-task duration & urgent-event fallbacks.
+- **Non-Blocking Lifecycle Hooks**: Synchronously checks settings, session timing, & deduplication (<15ms) and spawns a detached background worker for multi-channel HTTP delivery — never stalls the agent loop.
 - **Native 3-Line iOS Formatting + Markdown Cleaner**: Uses Bark V2 `title` (workspace) + `subtitle` (status) + cleaned plain-text `body`, automatically stripping Markdown noise, code fences, and `file:///` paths.
 - **Optional Background AI Summary**: Works with any OpenAI-compatible endpoint (DeepSeek, OpenAI, Gemini, local Ollama) to distill long agent replies into 1–2 crisp lock-screen sentences, with seamless fallback on timeout/error.
 - **Native Bilingual UI & Notifications (`EN` / `中文`)**: Auto-follows Antigravity's host locale and includes a one-click `EN / 中文` switcher in the top bar.
